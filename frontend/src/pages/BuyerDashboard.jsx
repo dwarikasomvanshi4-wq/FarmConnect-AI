@@ -243,6 +243,7 @@ const normalizeText = (value) =>
 
       setCrops(data);
       console.log("Sample product data:", data[0]);
+      console.log("All product names:", data.map((crop) => crop.crop_name));
     } catch (error) {
       console.error("Crop error:", error);
       setCrops([]);
