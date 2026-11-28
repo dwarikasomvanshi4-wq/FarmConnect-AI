@@ -30,7 +30,7 @@ const translations = {
     serverError: "Could not connect to the server.",
     language: "Select Language",
     speak: "Speak Email",
-    listening: "Listening...",
+    listening: "Listening... Click to Stop",
     voiceError: "Voice input is not supported in this browser.",
     voicePermission: "Please allow microphone access.",
     confirmPrompt: "I heard your email address as",
@@ -40,8 +40,8 @@ const translations = {
     listenInstructions: "Listen to Login Instructions",
     instructions:
       "Welcome to FarmConnect AI. Enter your registered email address and password. You can also speak your email using the microphone button. Confirm the email and select Send Login OTP. Enter the OTP received in your email to log in.",
-    confirmEmailFirst: "Please confirm your voice-entered email first.",  
-    },
+    confirmEmailFirst: "Please confirm your voice-entered email first.",
+  },
 
   hi: {
     login: "लॉगिन करें",
@@ -69,7 +69,7 @@ const translations = {
     serverError: "सर्वर से कनेक्ट नहीं हो सका।",
     language: "भाषा चुनें",
     speak: "ईमेल बोलें",
-    listening: "सुन रही हूँ...",
+    listening: "सुन रही हूँ... रोकने के लिए दबाएँ",
     voiceError: "इस ब्राउज़र में वॉइस इनपुट उपलब्ध नहीं है।",
     voicePermission: "कृपया माइक्रोफ़ोन की अनुमति दें।",
     confirmPrompt: "आपका ईमेल है",
@@ -80,7 +80,7 @@ const translations = {
     instructions:
       "FarmConnect AI में आपका स्वागत है। अपना रजिस्टर्ड ईमेल और पासवर्ड दर्ज करें। आप माइक्रोफ़ोन से अपना ईमेल भी बोल सकते हैं। ईमेल की पुष्टि करें और लॉगिन OTP भेजें चुनें। लॉगिन करने के लिए अपने ईमेल पर प्राप्त OTP दर्ज करें।",
     confirmEmailFirst: "कृपया पहले आवाज़ से दर्ज किए गए ईमेल की पुष्टि करें।",
-    },
+  },
 
   kn: {
     login: "ಲಾಗಿನ್",
@@ -108,7 +108,7 @@ const translations = {
     serverError: "ಸರ್ವರ್‌ಗೆ ಸಂಪರ್ಕಿಸಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ.",
     language: "ಭಾಷೆಯನ್ನು ಆಯ್ಕೆಮಾಡಿ",
     speak: "ಇಮೇಲ್ ಹೇಳಿ",
-    listening: "ಕೇಳುತ್ತಿದೆ...",
+    listening: "ಕೇಳುತ್ತಿದೆ... ನಿಲ್ಲಿಸಲು ಒತ್ತಿರಿ",
     voiceError: "ಈ ಬ್ರೌಸರ್‌ನಲ್ಲಿ ಧ್ವನಿ ಇನ್‌ಪುಟ್ ಲಭ್ಯವಿಲ್ಲ.",
     voicePermission: "ದಯವಿಟ್ಟು ಮೈಕ್ರೋಫೋನ್ ಅನುಮತಿಸಿ.",
     confirmPrompt: "ನಿಮ್ಮ ಇಮೇಲ್ ವಿಳಾಸ",
@@ -118,7 +118,7 @@ const translations = {
     listenInstructions: "ಲಾಗಿನ್ ಸೂಚನೆಗಳನ್ನು ಕೇಳಿ",
     instructions:
       "FarmConnect AI ಗೆ ಸ್ವಾಗತ. ನಿಮ್ಮ ನೋಂದಾಯಿತ ಇಮೇಲ್ ಮತ್ತು ಪಾಸ್‌ವರ್ಡ್ ನಮೂದಿಸಿ. ಮೈಕ್ರೋಫೋನ್ ಬಳಸಿ ಇಮೇಲ್ ಹೇಳಬಹುದು. ಇಮೇಲ್ ದೃಢೀಕರಿಸಿ ಮತ್ತು ಲಾಗಿನ್ OTP ಕಳುಹಿಸಿ ಆಯ್ಕೆಮಾಡಿ. ಲಾಗಿನ್ ಮಾಡಲು ನಿಮ್ಮ ಇಮೇಲ್‌ಗೆ ಬಂದ OTP ನಮೂದಿಸಿ.",
-      confirmEmailFirst: "ದಯವಿಟ್ಟು ಮೊದಲು ಧ್ವನಿಯ ಮೂಲಕ ನಮೂದಿಸಿದ ಇಮೇಲ್ ದೃಢೀಕರಿಸಿ.",
+    confirmEmailFirst: "ದಯವಿಟ್ಟು ಮೊದಲು ಧ್ವನಿಯ ಮೂಲಕ ನಮೂದಿಸಿದ ಇಮೇಲ್ ದೃಢೀಕರಿಸಿ.",
   },
 };
 
@@ -140,8 +140,12 @@ function Login() {
   const [pendingEmail, setPendingEmail] = useState("");
 
   const recognitionRef = useRef(null);
-const API_URL =
-  import.meta.env.VITE_API_URL || "http://127.0.0.1:5000";
+  const spokenTextRef = useRef("");
+  const shouldListenRef = useRef(false);
+  const restartTimerRef = useRef(null);
+
+  const API_URL =
+    import.meta.env.VITE_API_URL || "http://127.0.0.1:5000";
 
   const voiceLanguage = {
     en: "en-IN",
@@ -161,12 +165,27 @@ const API_URL =
     window.speechSynthesis.speak(speech);
   };
 
+  const stopVoiceInput = () => {
+    shouldListenRef.current = false;
+
+    if (restartTimerRef.current) {
+      clearTimeout(restartTimerRef.current);
+      restartTimerRef.current = null;
+    }
+
+    if (recognitionRef.current) {
+      recognitionRef.current.stop();
+    }
+  };
+
   const startVoiceInput = () => {
     const SpeechRecognition =
       window.SpeechRecognition || window.webkitSpeechRecognition;
 
     setVoiceError("");
     setError("");
+    setPendingEmail("");
+    spokenTextRef.current = "";
 
     if (!SpeechRecognition) {
       setVoiceError(t.voiceError);
@@ -174,26 +193,82 @@ const API_URL =
     }
 
     if (recognitionRef.current) {
-      recognitionRef.current.stop();
+      return;
     }
 
     const recognition = new SpeechRecognition();
 
-    recognition.lang = voiceLanguage[language] || "en-IN";
-    recognition.continuous = false;
+    recognition.lang = "en-IN";
+    recognition.continuous = true;
     recognition.interimResults = false;
-    recognition.maxAlternatives = 1;
+    recognition.maxAlternatives = 3;
 
     recognitionRef.current = recognition;
-    setListening(true);
+    shouldListenRef.current = true;
+
+    recognition.onstart = () => {
+      setListening(true);
+    };
 
     recognition.onresult = (event) => {
-      const spokenText = event.results[0][0].transcript.trim();
+      for (let i = event.resultIndex; i < event.results.length; i++) {
+        if (event.results[i].isFinal) {
+          spokenTextRef.current +=
+            " " + event.results[i][0].transcript;
+        }
+      }
+    };
+
+    recognition.onerror = (event) => {
+      console.error("LOGIN VOICE ERROR:", event.error);
+
+      if (event.error === "not-allowed" || event.error === "service-not-allowed") {
+        shouldListenRef.current = false;
+        setVoiceError(t.voicePermission);
+      } else if (event.error !== "no-speech" && event.error !== "aborted") {
+        shouldListenRef.current = false;
+        setVoiceError(t.voiceError);
+      }
+    };
+
+    recognition.onend = () => {
+      if (shouldListenRef.current) {
+        // Chrome may automatically stop listening.
+        // Restart recognition while the user still wants to speak.
+        restartTimerRef.current = setTimeout(() => {
+          if (shouldListenRef.current) {
+            try {
+              recognition.start();
+            } catch (err) {
+              console.error("VOICE RESTART ERROR:", err);
+              shouldListenRef.current = false;
+              recognitionRef.current = null;
+              setListening(false);
+              setVoiceError(t.voiceError);
+            }
+          }
+        }, 300);
+
+        return;
+      }
+
+      recognitionRef.current = null;
+      setListening(false);
+
+      const spokenText = spokenTextRef.current.trim();
+      spokenTextRef.current = "";
+
+      if (!spokenText) {
+        return;
+      }
 
       const recognizedEmail = spokenText
-        .replace(/\s+at\s+/gi, "@")
-        .replace(/\s+dot\s+/gi, ".")
+        .replace(/\bat\b/gi, "@")
+        .replace(/\bdot\b/gi, ".")
+        .replace(/\bunderscore\b/gi, "_")
+        .replace(/\bhyphen\b/gi, "-")
         .replace(/\s+/g, "")
+        .replace(/[;,]+/g, "")
         .toLowerCase();
 
       setPendingEmail(recognizedEmail);
@@ -203,25 +278,12 @@ const API_URL =
       );
     };
 
-    recognition.onerror = (event) => {
-      console.error("LOGIN VOICE ERROR:", event.error);
-
-      if (event.error === "not-allowed") {
-        setVoiceError(t.voicePermission);
-      } else if (event.error !== "no-speech" && event.error !== "aborted") {
-        setVoiceError(t.voiceError);
-      }
-    };
-
-    recognition.onend = () => {
-      setListening(false);
-      recognitionRef.current = null;
-    };
-
     try {
       recognition.start();
     } catch (err) {
-      console.error(err);
+      console.error("VOICE START ERROR:", err);
+      shouldListenRef.current = false;
+      recognitionRef.current = null;
       setListening(false);
       setVoiceError(t.voiceError);
     }
@@ -241,6 +303,12 @@ const API_URL =
 
   useEffect(() => {
     return () => {
+      shouldListenRef.current = false;
+
+      if (restartTimerRef.current) {
+        clearTimeout(restartTimerRef.current);
+      }
+
       if (recognitionRef.current) {
         recognitionRef.current.stop();
       }
@@ -261,10 +329,10 @@ const API_URL =
       return;
     }
 
-     if (pendingEmail) {
-  setError(t.confirmEmailFirst);
-  return;
-}
+    if (pendingEmail) {
+      setError(t.confirmEmailFirst);
+      return;
+    }
 
     setLoading(true);
 
@@ -343,14 +411,14 @@ const API_URL =
       speakText(t.loginSuccess);
 
       if (data.role?.toLowerCase() === "admin") {
-  navigate("/admin-dashboard");
-} else if (data.role?.toLowerCase() === "farmer") {
-  navigate("/farmer-dashboard");
-} else if (data.role?.toLowerCase() === "buyer") {
-  navigate("/buyer-dashboard");
-} else {
-  navigate("/");
-}
+        navigate("/admin-dashboard");
+      } else if (data.role?.toLowerCase() === "farmer") {
+        navigate("/farmer-dashboard");
+      } else if (data.role?.toLowerCase() === "buyer") {
+        navigate("/buyer-dashboard");
+      } else {
+        navigate("/");
+      }
     } catch (err) {
       setError(
         err.message === "Failed to fetch"
@@ -370,14 +438,19 @@ const API_URL =
         <p>{t.tagline}</p>
 
         <label htmlFor="language">{t.language}</label>
+
         <select
           id="language"
           value={language}
           onChange={(event) => {
+            stopVoiceInput();
             setLanguage(event.target.value);
             setPendingEmail("");
             setVoiceError("");
-            window.speechSynthesis?.cancel();
+
+            if ("speechSynthesis" in window) {
+              window.speechSynthesis.cancel();
+            }
           }}
           disabled={loading}
         >
@@ -389,7 +462,7 @@ const API_URL =
         <button
           type="button"
           onClick={() => speakText(t.instructions)}
-          disabled={loading}
+          disabled={loading || listening}
           className="voice-instructions-button"
         >
           🔊 {t.listenInstructions}
@@ -412,11 +485,7 @@ const API_URL =
             <>
               <button
                 type="button"
-                onClick={
-                  listening
-                    ? () => recognitionRef.current?.stop()
-                    : startVoiceInput
-                }
+                onClick={listening ? stopVoiceInput : startVoiceInput}
                 disabled={loading}
               >
                 {listening ? `🎙 ${t.listening}` : `🎤 ${t.speak}`}
@@ -441,6 +510,7 @@ const API_URL =
           )}
 
           <label htmlFor="password">{t.password}</label>
+
           <input
             id="password"
             type="password"
@@ -452,7 +522,10 @@ const API_URL =
           />
 
           {!otpSent && (
-            <button type="submit" disabled={loading || Boolean(pendingEmail)}>
+            <button
+              type="submit"
+              disabled={loading || Boolean(pendingEmail) || listening}
+            >
               {loading ? t.sendingOtp : t.sendOtp}
             </button>
           )}
@@ -461,6 +534,7 @@ const API_URL =
         {otpSent && (
           <form onSubmit={handleVerifyOtp}>
             <label htmlFor="otp">{t.emailOtp}</label>
+
             <input
               id="otp"
               type="text"
