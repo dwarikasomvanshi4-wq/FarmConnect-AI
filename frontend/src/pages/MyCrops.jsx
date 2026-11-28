@@ -78,33 +78,55 @@ const translations = {
   },
 };
 
-// Cache only successful translations.
+// Cache successful translations.
 const translationCache = new Map();
 
+// Detect original language and translate without changing database values.
 const getTranslatedValue = async (value, language) => {
   if (!value || !String(value).trim() || language === "en") {
     return value || "";
   }
 
   const original = String(value).trim();
-  const cacheKey = `${language}:${original}`;
+
+  let sourceLanguage = "en";
+
+  if (/[\u0900-\u097F]/.test(original)) {
+    sourceLanguage = "hi";
+  } else if (/[\u0C80-\u0CFF]/.test(original)) {
+    sourceLanguage = "kn";
+  }
+
+  if (sourceLanguage === language) {
+    return original;
+  }
+
+  const cacheKey = `${sourceLanguage}:${language}:${original}`;
 
   if (translationCache.has(cacheKey)) {
     return translationCache.get(cacheKey);
   }
 
-  const translated = await translateText(original, language, "auto");
+  try {
+    const translated = await translateText(
+      original,
+      language,
+      sourceLanguage
+    );
 
-  if (
-    translated &&
-    String(translated).trim() &&
-    String(translated).trim() !== original
-  ) {
-    translationCache.set(cacheKey, translated);
-    return translated;
+    if (
+      translated &&
+      String(translated).trim() &&
+      String(translated).trim() !== original
+    ) {
+      const result = String(translated).trim();
+      translationCache.set(cacheKey, result);
+      return result;
+    }
+  } catch (error) {
+    console.error("Crop translation failed:", error);
   }
 
-  // Do not cache failed translations.
   return original;
 };
 
@@ -124,6 +146,7 @@ function MyCrops() {
   const [editPrice, setEditPrice] = useState("");
   const [editDescription, setEditDescription] = useState("");
 
+  // Load farmer's crops.
   useEffect(() => {
     loadCrops();
 
@@ -139,7 +162,10 @@ function MyCrops() {
       }
     };
 
-    document.addEventListener("visibilitychange", handleVisibilityChange);
+    document.addEventListener(
+      "visibilitychange",
+      handleVisibilityChange
+    );
 
     return () => {
       clearInterval(intervalId);
@@ -150,8 +176,7 @@ function MyCrops() {
     };
   }, []);
 
-  // Translate every crop name, category and description
-  // according to the currently selected application language.
+  // Translate crop details whenever the selected language changes.
   useEffect(() => {
     let cancelled = false;
 
@@ -163,11 +188,12 @@ function MyCrops() {
 
       const results = await Promise.all(
         crops.map(async (crop) => {
-          const [cropName, category, description] = await Promise.all([
-            getTranslatedValue(crop.crop_name, lang),
-            getTranslatedValue(crop.category, lang),
-            getTranslatedValue(crop.description, lang),
-          ]);
+          const [cropName, category, description] =
+            await Promise.all([
+              getTranslatedValue(crop.crop_name, lang),
+              getTranslatedValue(crop.category, lang),
+              getTranslatedValue(crop.description, lang),
+            ]);
 
           return {
             ...crop,
@@ -190,6 +216,7 @@ function MyCrops() {
     };
   }, [crops, lang]);
 
+  // Fetch crops and filter by logged-in farmer.
   const loadCrops = async () => {
     try {
       const res = await api.get("/crops");
@@ -198,7 +225,9 @@ function MyCrops() {
         sessionStorage.getItem("userEmail") ||
         sessionStorage.getItem("email");
 
-      const myCrops = (Array.isArray(res.data) ? res.data : []).filter(
+      const myCrops = (
+        Array.isArray(res.data) ? res.data : []
+      ).filter(
         (crop) =>
           crop.farmer_email?.trim().toLowerCase() ===
           email?.trim().toLowerCase()
@@ -210,10 +239,10 @@ function MyCrops() {
     }
   };
 
+  // Edit using original database values.
   const startEdit = (crop) => {
     setEditingId(crop.id);
 
-    // Always edit original database values.
     setEditCropName(crop.crop_name || "");
     setEditCategory(crop.category || "");
     setEditQuantity(crop.quantity || "");
@@ -221,6 +250,7 @@ function MyCrops() {
     setEditDescription(crop.description || "");
   };
 
+  // Update original crop values.
   const updateCrop = async () => {
     try {
       await api.put(`/update-crop/${editingId}`, {
@@ -241,6 +271,7 @@ function MyCrops() {
     }
   };
 
+  // Delete crop only after confirmation.
   const deleteCrop = async (id) => {
     const confirmDelete = window.confirm(t.deleteConfirm);
 
@@ -276,7 +307,9 @@ function MyCrops() {
         <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
           {translatedCrops.map((crop) => {
             const originalCrop =
-              crops.find((item) => item.id === crop.id) || crop;
+              crops.find(
+                (item) => String(item.id) === String(crop.id)
+              ) || crop;
 
             return (
               <div
@@ -288,14 +321,18 @@ function MyCrops() {
                     <input
                       placeholder={t.cropName}
                       value={editCropName}
-                      onChange={(e) => setEditCropName(e.target.value)}
+                      onChange={(e) =>
+                        setEditCropName(e.target.value)
+                      }
                       className="mb-2 w-full rounded border p-2"
                     />
 
                     <input
                       placeholder={t.category}
                       value={editCategory}
-                      onChange={(e) => setEditCategory(e.target.value)}
+                      onChange={(e) =>
+                        setEditCategory(e.target.value)
+                      }
                       className="mb-2 w-full rounded border p-2"
                     />
 
@@ -303,7 +340,9 @@ function MyCrops() {
                       type="number"
                       placeholder={t.quantity}
                       value={editQuantity}
-                      onChange={(e) => setEditQuantity(e.target.value)}
+                      onChange={(e) =>
+                        setEditQuantity(e.target.value)
+                      }
                       className="mb-2 w-full rounded border p-2"
                     />
 
@@ -311,14 +350,18 @@ function MyCrops() {
                       type="number"
                       placeholder={t.price}
                       value={editPrice}
-                      onChange={(e) => setEditPrice(e.target.value)}
+                      onChange={(e) =>
+                        setEditPrice(e.target.value)
+                      }
                       className="mb-2 w-full rounded border p-2"
                     />
 
                     <textarea
                       placeholder={t.description}
                       value={editDescription}
-                      onChange={(e) => setEditDescription(e.target.value)}
+                      onChange={(e) =>
+                        setEditDescription(e.target.value)
+                      }
                       className="mb-3 w-full rounded border p-2"
                     />
 
