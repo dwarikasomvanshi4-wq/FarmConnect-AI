@@ -1,6 +1,8 @@
 
 import api from "./api";
 
+const translationCache = new Map();
+
 export const translateText = async (
   text,
   targetLanguage,
@@ -14,16 +16,31 @@ export const translateText = async (
     return text;
   }
 
+  const originalText = String(text).trim();
+
+  const cacheKey = `${sourceLanguage}:${targetLanguage}:${originalText}`;
+
+  if (translationCache.has(cacheKey)) {
+    return translationCache.get(cacheKey);
+  }
+
   try {
     const response = await api.post("/translate", {
-      text: String(text),
+      text: originalText,
       source: sourceLanguage,
       target: targetLanguage,
     });
 
-    return response.data.translated || text;
+    const translated =
+      response.data?.translated ||
+      response.data?.translatedText ||
+      originalText;
+
+    translationCache.set(cacheKey, translated);
+
+    return translated;
   } catch (error) {
     console.error("Translation failed:", error);
-    return text;
+    return originalText;
   }
 };

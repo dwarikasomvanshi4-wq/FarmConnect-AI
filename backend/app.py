@@ -1431,226 +1431,220 @@ def feedback():
 
 
 
-@app.route("/place-order", methods=["POST"])
-def place_order():
-    data = request.get_json(silent=True) or {}
+    @app.route("/place-order", methods=["POST"])
+    def place_order():
+        data = request.get_json(silent=True) or {}
 
-    buyer_email = (data.get("buyer_email") or "").strip().lower()
-    farmer_email = (data.get("farmer_email") or "").strip().lower()
-    crop_name = (data.get("crop_name") or "").strip()
-    delivery_address = (data.get("delivery_address") or "").strip()
+        buyer_email = (data.get("buyer_email") or "").strip().lower()
+        farmer_email = (data.get("farmer_email") or "").strip().lower()
+        delivery_address = (data.get("delivery_address") or "").strip()
 
-    try:
-        crop_id = int(data.get("crop_id"))
-        quantity = int(data.get("quantity", 0))
-    except (TypeError, ValueError):
-        return jsonify({
-            "error": "Valid crop ID and quantity are required"
-        }), 400
+        try:
+            crop_id = int(data.get("crop_id"))
+            quantity = int(data.get("quantity", 0))
+        except (TypeError, ValueError):
+            return jsonify({
+                "error": "Valid crop ID and quantity are required"
+            }), 400
 
-    if not buyer_email or not farmer_email or not crop_name:
-        return jsonify({
-            "error": "Buyer email, farmer email, and crop name are required"
-        }), 400
+        if not buyer_email or not farmer_email:
+             return jsonify({
+        "error": "Buyer email and farmer email are required"
+    }), 400
 
-    if not delivery_address:
-        return jsonify({
-            "error": "Delivery address is required"
-        }), 400
+        if not delivery_address:
+            return jsonify({
+                "error": "Delivery address is required"
+            }), 400
 
-    if quantity <= 0:
-        return jsonify({
-            "error": "Quantity must be greater than zero"
-        }), 400
+        if quantity <= 0:
+            return jsonify({
+                "error": "Quantity must be greater than zero"
+            }), 400
 
-    try:
-        with engine.begin() as conn:
-            # Lock the crop row and check available stock
-            crop = conn.execute(
-                text("""
-                    SELECT id, farmer_email, crop_name, quantity, price
-                    FROM crops
-                    WHERE id = :crop_id
-                    FOR UPDATE
-                """),
-                {"crop_id": crop_id}
-            ).mappings().first()
+        try:
+            with engine.begin() as conn:
+                # Lock the crop row and check available stock
+                crop = conn.execute(
+                    text("""
+                        SELECT id, farmer_email, crop_name, quantity, price
+                        FROM crops
+                        WHERE id = :crop_id
+                        FOR UPDATE
+                    """),
+                    {"crop_id": crop_id}
+                ).mappings().first()
 
-            if not crop:
-                return jsonify({
-                    "error": "Crop listing not found"
-                }), 404
+                if not crop:
+                    return jsonify({
+                        "error": "Crop listing not found"
+                    }), 404
 
-            actual_farmer_email = (
-                crop["farmer_email"] or ""
-            ).strip().lower()
+                actual_farmer_email = (
+                    crop["farmer_email"] or ""
+                ).strip().lower()
 
-            if actual_farmer_email != farmer_email:
-                return jsonify({
-                    "error": "Farmer does not match this crop"
-                }), 400
+                if actual_farmer_email != farmer_email:
+                    return jsonify({
+                        "error": "Farmer does not match this crop"
+                    }), 400
 
-            actual_crop_name = (crop["crop_name"] or "").strip()
+                actual_crop_name = (crop["crop_name"] or "").strip()
 
-            if actual_crop_name.lower() != crop_name.lower():
-                return jsonify({
-                    "error": "Crop name does not match the listing"
-                }), 400
+                available_quantity = int(crop["quantity"] or 0)
 
-            available_quantity = int(crop["quantity"] or 0)
+                if quantity > available_quantity:
+                    return jsonify({
+                        "error": f"Only {available_quantity} kg is available"
+                    }), 400
 
-            if quantity > available_quantity:
-                return jsonify({
-                    "error": f"Only {available_quantity} kg is available"
-                }), 400
+                total_price = round(float(crop["price"] or 0) * quantity, 2)
 
-            total_price = round(float(crop["price"] or 0) * quantity, 2)
+                # Deduct stock
+                conn.execute(
+                    text("""
+                        UPDATE crops
+                        SET quantity = quantity - :quantity
+                        WHERE id = :crop_id
+                    """),
+                    {
+                        "quantity": quantity,
+                        "crop_id": crop_id
+                    }
+                )
 
-            # Deduct stock
-            conn.execute(
-                text("""
-                    UPDATE crops
-                    SET quantity = quantity - :quantity
-                    WHERE id = :crop_id
-                """),
-                {
-                    "quantity": quantity,
-                    "crop_id": crop_id
+                # Save the order
+                order_result = conn.execute(
+                    text("""
+                        INSERT INTO orders (
+                            crop_id,
+                            buyer_email,
+                            farmer_email,
+                            crop_name,
+                            quantity,
+                            total_price,
+                            status,
+                            payment_method,
+                            payment_status,
+                            delivery_address
+                        )
+                        VALUES (
+                            :crop_id,
+                            :buyer_email,
+                            :farmer_email,
+                            :crop_name,
+                            :quantity,
+                            :total_price,
+                            :status,
+                            :payment_method,
+                            :payment_status,
+                            :delivery_address
+                        )
+                    """),
+                    {
+                        "crop_id": crop_id,
+                        "buyer_email": buyer_email,
+                        "farmer_email": actual_farmer_email,
+                        "crop_name": actual_crop_name,
+                        "quantity": quantity,
+                        "total_price": total_price,
+                        "status": "Pending",
+                        "payment_method": "COD",
+                        "payment_status": "Pending",
+                        "delivery_address": delivery_address,
+                    }
+                )
+
+                order_id = order_result.lastrowid
+
+            # The database transaction has succeeded.
+            # Email failures should not undo the saved order.
+
+            # 1. Notify the buyer
+            try:
+                notify_buyer(
+                    buyer_email=buyer_email,
+                    subject="FarmConnect AI - Order Placed Successfully",
+                    message=(
+                        "Hello!\n\n"
+                        "Your order has been placed successfully.\n\n"
+                        f"Order ID: {order_id}\n"
+                        f"Crop: {actual_crop_name}\n"
+                        f"Quantity: {quantity} kg\n"
+                        f"Total price: ₹{total_price:.2f}\n"
+                        "Order status: Pending\n"
+                        "Payment method: Cash on Delivery (COD)\n"
+                        "Payment status: Pending\n"
+                        f"Delivery address: {delivery_address}\n\n"
+                        "Thank you for using FarmConnect AI!"
+                    )
+                )
+            except Exception:
+                app.logger.exception(
+                    "Buyer email notification failed for order %s",
+                    order_id
+                )
+
+                    # 2. Notify the farmer
+            try:
+                notify_buyer(
+                    buyer_email=actual_farmer_email,
+                    subject="FarmConnect AI - New Order Received",
+                    message=(
+                        "Hello Farmer!\n\n"
+                        "You have received a new order on FarmConnect AI.\n\n"
+                        f"Order ID: {order_id}\n"
+                        f"Crop: {actual_crop_name}\n"
+                        f"Quantity ordered: {quantity} kg\n"
+                        f"Buyer email: {buyer_email}\n"
+                        f"Delivery address: {delivery_address}\n"
+                        f"Total order value: ₹{total_price:.2f}\n"
+                        "Order status: Pending\n"
+                        "Payment method: Cash on Delivery (COD)\n"
+                        "Payment status: Pending\n\n"
+                        "Please log in to FarmConnect AI to view and "
+                        "manage this order.\n\n"
+                        "Thank you,\n"
+                        "FarmConnect AI Team"
+                    )
+                )
+            except Exception:
+                app.logger.exception(
+                    "Farmer email notification failed for order %s",
+                    order_id
+                )
+            # 3. Send push notification to the farmer's device
+            send_farmer_push_notification(
+                farmer_email=actual_farmer_email,
+                title="New Order Received!",
+                body=(
+                    f"You received an order for "
+                    f"{quantity} kg of {actual_crop_name}."
+                ),
+                data={
+                    "type": "new_order",
+                    "order_id": order_id,
+                    "crop_name": actual_crop_name
                 }
             )
 
-            # Save the order
-            order_result = conn.execute(
-                text("""
-                    INSERT INTO orders (
-                        crop_id,
-                        buyer_email,
-                        farmer_email,
-                        crop_name,
-                        quantity,
-                        total_price,
-                        status,
-                        payment_method,
-                        payment_status,
-                        delivery_address
-                    )
-                    VALUES (
-                        :crop_id,
-                        :buyer_email,
-                        :farmer_email,
-                        :crop_name,
-                        :quantity,
-                        :total_price,
-                        :status,
-                        :payment_method,
-                        :payment_status,
-                        :delivery_address
-                    )
-                """),
-                {
-                    "crop_id": crop_id,
-                    "buyer_email": buyer_email,
-                    "farmer_email": actual_farmer_email,
-                    "crop_name": actual_crop_name,
-                    "quantity": quantity,
-                    "total_price": total_price,
-                    "status": "Pending",
-                    "payment_method": "COD",
-                    "payment_status": "Pending",
-                    "delivery_address": delivery_address,
-                }
-            )
-
-            order_id = order_result.lastrowid
-
-        # The database transaction has succeeded.
-        # Email failures should not undo the saved order.
-
-        # 1. Notify the buyer
-        try:
-            notify_buyer(
-                buyer_email=buyer_email,
-                subject="FarmConnect AI - Order Placed Successfully",
-                message=(
-                    "Hello!\n\n"
-                    "Your order has been placed successfully.\n\n"
-                    f"Order ID: {order_id}\n"
-                    f"Crop: {actual_crop_name}\n"
-                    f"Quantity: {quantity} kg\n"
-                    f"Total price: ₹{total_price:.2f}\n"
-                    "Order status: Pending\n"
-                    "Payment method: Cash on Delivery (COD)\n"
-                    "Payment status: Pending\n"
-                    f"Delivery address: {delivery_address}\n\n"
-                    "Thank you for using FarmConnect AI!"
-                )
-            )
-        except Exception:
-            app.logger.exception(
-                "Buyer email notification failed for order %s",
-                order_id
-            )
-
-                # 2. Notify the farmer
-        try:
-            notify_buyer(
-                buyer_email=actual_farmer_email,
-                subject="FarmConnect AI - New Order Received",
-                message=(
-                    "Hello Farmer!\n\n"
-                    "You have received a new order on FarmConnect AI.\n\n"
-                    f"Order ID: {order_id}\n"
-                    f"Crop: {actual_crop_name}\n"
-                    f"Quantity ordered: {quantity} kg\n"
-                    f"Buyer email: {buyer_email}\n"
-                    f"Delivery address: {delivery_address}\n"
-                    f"Total order value: ₹{total_price:.2f}\n"
-                    "Order status: Pending\n"
-                    "Payment method: Cash on Delivery (COD)\n"
-                    "Payment status: Pending\n\n"
-                    "Please log in to FarmConnect AI to view and "
-                    "manage this order.\n\n"
-                    "Thank you,\n"
-                    "FarmConnect AI Team"
-                )
-            )
-        except Exception:
-            app.logger.exception(
-                "Farmer email notification failed for order %s",
-                order_id
-            )
-        # 3. Send push notification to the farmer's device
-        send_farmer_push_notification(
-            farmer_email=actual_farmer_email,
-            title="New Order Received!",
-            body=(
-                f"You received an order for "
-                f"{quantity} kg of {actual_crop_name}."
-            ),
-            data={
-                "type": "new_order",
+            return jsonify({
+                "message": "Order placed successfully",
                 "order_id": order_id,
-                "crop_name": actual_crop_name
-            }
-        )
+                "status": "Pending",
+                "quantity": quantity,
+                "remaining_stock": available_quantity - quantity,
+                "total_price": total_price,
+                "delivery_address": delivery_address,
+                "payment_method": "COD",
+                "payment_status": "Pending"
+            }), 201
 
-        return jsonify({
-            "message": "Order placed successfully",
-            "order_id": order_id,
-            "status": "Pending",
-            "quantity": quantity,
-            "remaining_stock": available_quantity - quantity,
-            "total_price": total_price,
-            "delivery_address": delivery_address,
-            "payment_method": "COD",
-            "payment_status": "Pending"
-        }), 201
-
-    except Exception:
-        app.logger.exception("PLACE ORDER ERROR")
-        return jsonify({
-            "error": "Unable to place order"
-        }), 500
+        except Exception:
+            app.logger.exception("PLACE ORDER ERROR")
+            return jsonify({
+                "error": "Unable to place order"
+            }), 500
 
 
 

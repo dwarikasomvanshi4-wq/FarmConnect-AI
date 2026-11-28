@@ -1216,7 +1216,6 @@ const translateCropNames = async (cropList) => {
         buyer_email: email,
         farmer_email: currentCrop.farmer_email,
         crop_id: currentCrop.id,
-        crop_name: currentCrop.crop_name,
         quantity,
         total_price: total,
         delivery_address: deliveryAddress,
@@ -1294,16 +1293,18 @@ const translateCropNames = async (cropList) => {
 
     const total = amount * price;
 
-    const promptText =
-      appLanguage === "hi"
-        ? `आपने ${crop.crop_name} ${amount} किलोग्राम चुना है। कुल कीमत ${total.toFixed(2)} रुपये है। अब डिलीवरी पता भरकर ऑर्डर पूरा करें।`
-        : appLanguage === "kn"
-        ? `ನೀವು ${crop.crop_name} ${amount} ಕಿಲೋಗ್ರಾಂ ಆಯ್ಕೆ ಮಾಡಿದ್ದೀರಿ. ಒಟ್ಟು ಬೆಲೆ ${total.toFixed(2)} ರೂಪಾಯಿ. ಈಗ ಡೆಲಿವರಿ ವಿಳಾಸ ನೀಡಿ ಆರ್ಡರ್ ಪೂರ್ಣಗೊಳಿಸಿ.`
-        : `You selected ${amount} kilograms of ${crop.crop_name}. The total is ${total.toFixed(2)} rupees. Please enter your delivery address to continue checkout.`;
+    const translatedCropName =
+  translatedCropNames[String(crop.id)] || crop.crop_name;
 
-    speak(promptText);
+const promptText =
+  appLanguage === "hi"
+    ? `आपने ${translatedCropName} ${amount} किलोग्राम चुना है। कुल कीमत ${total.toFixed(2)} रुपये है। अब डिलीवरी पता भरकर ऑर्डर पूरा करें।`
+    : appLanguage === "kn"
+    ? `ನೀವು ${translatedCropName} ${amount} ಕಿಲೋಗ್ರಾಂ ಆಯ್ಕೆ ಮಾಡಿದ್ದೀರಿ. ಒಟ್ಟು ಬೆಲೆ ${total.toFixed(2)} ರೂಪಾಯಿ. ಈಗ ಡೆಲಿವರಿ ವಿಳಾಸ ನೀಡಿ ಆರ್ಡರ್ ಪೂರ್ಣಗೊಳಿಸಿ.`
+    : `You selected ${amount} kilograms of ${translatedCropName}. The total is ${total.toFixed(2)} rupees. Please enter your delivery address to continue checkout.`;
+
+speak(promptText);
   };
-
   
 const handleVoiceCommand = async (spokenText) => {
   const originalCommand = normalizeText(spokenText);
