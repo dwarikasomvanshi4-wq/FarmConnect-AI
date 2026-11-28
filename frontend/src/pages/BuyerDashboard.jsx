@@ -954,67 +954,70 @@ const buyerName = sessionStorage.getItem("userName") || "Buyer";
     return speak(voiceT("notUnderstood"));
   };
 
-  const startVoiceAssistant = () => {
-    const SpeechRecognition =
-      window.SpeechRecognition || window.webkitSpeechRecognition;
+  
+const startVoiceAssistant = async () => {
+  if (listening || processingOrder) return;
 
-    if (!SpeechRecognition) {
-      speak(voiceT("voiceUnavailable"));
-      return;
-    }
+  if ("speechSynthesis" in window) {
+    window.speechSynthesis.cancel();
+  }
 
-    if (listening || processingOrder) return;
+  // Browser speech recognition (website)
+  const SpeechRecognitionAPI =
+    window.SpeechRecognition || window.webkitSpeechRecognition;
 
-    if ("speechSynthesis" in window) {
-      window.speechSynthesis.cancel();
-    }
+  if (!SpeechRecognitionAPI) {
+    speak(voiceT("voiceUnavailable"));
+    return;
+  }
 
-    const recognition = new SpeechRecognition();
-    recognitionRef.current = recognition;
-    recognition.lang = language;
-    recognition.continuous = false;
-    recognition.interimResults = false;
-    recognition.maxAlternatives = 1;
+  const recognition = new SpeechRecognitionAPI();
+  recognitionRef.current = recognition;
+  recognition.lang = language;
+  recognition.continuous = false;
+  recognition.interimResults = false;
+  recognition.maxAlternatives = 1;
 
-    recognition.onstart = () => {
-      setListening(true);
-      setVoiceMessage(voiceT("listening"));
-    };
+  recognition.onstart = () => {
+    setListening(true);
+    setVoiceMessage(voiceT("listening"));
+  };
 
-    recognition.onresult = (event) => {
-      const spokenText =
-        event.results[event.resultIndex]?.[0]?.transcript?.trim() || "";
+  recognition.onresult = (event) => {
+    const spokenText =
+      event.results[event.resultIndex]?.[0]?.transcript?.trim() || "";
 
-      if (spokenText) handleVoiceCommand(spokenText);
-      else speak(voiceT("noSpeech"));
-    };
+    if (spokenText) handleVoiceCommand(spokenText);
+    else speak(voiceT("noSpeech"));
+  };
 
-    recognition.onerror = (event) => {
-      console.error("Voice recognition error:", event.error);
-      setListening(false);
+  recognition.onerror = (event) => {
+    console.error("Voice recognition error:", event.error);
+    setListening(false);
 
-      if (
-        event.error === "not-allowed" ||
-        event.error === "service-not-allowed"
-      ) {
-        speak(voiceT("micDenied"));
-      } else if (event.error === "no-speech") {
-        speak(voiceT("noSpeech"));
-      } else {
-        speak(voiceT("notUnderstood"));
-      }
-    };
-
-    recognition.onend = () => setListening(false);
-
-    try {
-      recognition.start();
-    } catch (error) {
-      console.error("Unable to start recognition:", error);
-      setListening(false);
+    if (
+      event.error === "not-allowed" ||
+      event.error === "service-not-allowed"
+    ) {
+      speak(voiceT("micDenied"));
+    } else if (event.error === "no-speech") {
+      speak(voiceT("noSpeech"));
+    } else {
       speak(voiceT("notUnderstood"));
     }
   };
+
+  recognition.onend = () => setListening(false);
+
+  try {
+    recognition.start();
+  } catch (error) {
+    console.error("Unable to start recognition:", error);
+    setListening(false);
+    speak(voiceT("notUnderstood"));
+  }
+};
+
 
    const logout = () => {
   if ("speechSynthesis" in window) {
