@@ -78,7 +78,7 @@ const translations = {
   },
 };
 
-// Cache translations so repeated refreshes do not repeatedly call the API.
+// Cache only successful translations.
 const translationCache = new Map();
 
 const getTranslatedValue = async (value, language) => {
@@ -86,7 +86,7 @@ const getTranslatedValue = async (value, language) => {
     return value || "";
   }
 
-  const original = String(value);
+  const original = String(value).trim();
   const cacheKey = `${language}:${original}`;
 
   if (translationCache.has(cacheKey)) {
@@ -95,13 +95,22 @@ const getTranslatedValue = async (value, language) => {
 
   const translated = await translateText(original, language, "auto");
 
-  translationCache.set(cacheKey, translated || original);
+  if (
+    translated &&
+    String(translated).trim() &&
+    String(translated).trim() !== original
+  ) {
+    translationCache.set(cacheKey, translated);
+    return translated;
+  }
 
-  return translated || original;
+  // Do not cache failed translations.
+  return original;
 };
 
 function MyCrops() {
   const { language } = useLanguage();
+
   const lang = translations[language] ? language : "en";
   const t = translations[lang];
 
@@ -141,7 +150,8 @@ function MyCrops() {
     };
   }, []);
 
-  // Translate crop information whenever crops or app language changes.
+  // Translate every crop name, category and description
+  // according to the currently selected application language.
   useEffect(() => {
     let cancelled = false;
 
@@ -203,7 +213,7 @@ function MyCrops() {
   const startEdit = (crop) => {
     setEditingId(crop.id);
 
-    // Use original database values when editing.
+    // Always edit original database values.
     setEditCropName(crop.crop_name || "");
     setEditCategory(crop.category || "");
     setEditQuantity(crop.quantity || "");
@@ -223,6 +233,7 @@ function MyCrops() {
 
       alert(t.updateSuccess);
       setEditingId(null);
+
       await loadCrops();
     } catch (err) {
       console.error("Update failed:", err);
@@ -237,7 +248,9 @@ function MyCrops() {
 
     try {
       await api.delete(`/delete-crop/${id}`);
+
       alert(t.deleteSuccess);
+
       await loadCrops();
     } catch (err) {
       console.error("Delete failed:", err);
@@ -328,16 +341,21 @@ function MyCrops() {
                 ) : (
                   <>
                     <h3 className="text-2xl font-bold text-green-700">
-                      {crop.displayCropName || crop.crop_name || t.cropFallback}
+                      {crop.displayCropName ||
+                        crop.crop_name ||
+                        t.cropFallback}
                     </h3>
 
                     <p className="mt-3">
                       <strong>{t.category}:</strong>{" "}
-                      {crop.displayCategory || crop.category || t.notAdded}
+                      {crop.displayCategory ||
+                        crop.category ||
+                        t.notAdded}
                     </p>
 
                     <p>
-                      <strong>{t.quantity}:</strong> {crop.quantity || 0} Kg
+                      <strong>{t.quantity}:</strong>{" "}
+                      {crop.quantity || 0} Kg
                     </p>
 
                     <p>
@@ -345,7 +363,9 @@ function MyCrops() {
                     </p>
 
                     <p className="mt-2 text-gray-600">
-                      {crop.displayDescription || crop.description || ""}
+                      {crop.displayDescription ||
+                        crop.description ||
+                        ""}
                     </p>
 
                     <div className="mt-5 flex gap-3">

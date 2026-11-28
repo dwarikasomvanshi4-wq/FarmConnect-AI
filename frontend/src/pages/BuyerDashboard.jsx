@@ -47,6 +47,7 @@ function BuyerDashboard() {
   const [buyerLocation, setBuyerLocation] = useState(null);
 
   const [translatedCropNames, setTranslatedCropNames] = useState({});
+const [translatedCropDescriptions, setTranslatedCropDescriptions] = useState({});
 
   const [listening, setListening] = useState(false);
   const [voiceText, setVoiceText] = useState("");
@@ -738,36 +739,62 @@ function BuyerDashboard() {
   return matches[0]?.crop || null;
 };
 
-  const cropDisplayName = (crop) =>
-    translatedCropNames[String(crop?.id)] || crop?.crop_name || "";
+const cropDisplayName = (crop) =>
+  translatedCropNames[String(crop?.id)] || crop?.crop_name || "";
 
-  const translateCropNames = async (cropList) => {
-    if (appLanguage === "en" || !Array.isArray(cropList)) {
-      setTranslatedCropNames({});
-      return;
-    }
+const cropDisplayDescription = (crop) =>
+  translatedCropDescriptions[String(crop?.id)] ||
+  crop?.description ||
+  "";
 
-    const uniqueCrops = [
-      ...new Map(
-        cropList
-          .filter((crop) => crop?.id && crop?.crop_name)
-          .map((crop) => [String(crop.id), crop])
-      ).values(),
-    ];
+const translateCropNames = async (cropList) => {
+  if (!Array.isArray(cropList)) return;
 
-    const results = await Promise.all(
-      uniqueCrops.map(async (crop) => {
-        const translated = await translateText(
-          crop.crop_name,
-          appLanguage,
-          "auto"
-        );
-        return [String(crop.id), translated];
-      })
-    );
+  if (appLanguage === "en") {
+    setTranslatedCropNames({});
+    setTranslatedCropDescriptions({});
+    return;
+  }
 
-    setTranslatedCropNames(Object.fromEntries(results));
-  };
+  const uniqueCrops = [
+    ...new Map(
+      cropList
+        .filter((crop) => crop?.id)
+        .map((crop) => [String(crop.id), crop])
+    ).values(),
+  ];
+
+  const results = await Promise.all(
+    uniqueCrops.map(async (crop) => {
+      const [translatedName, translatedDescription] =
+        await Promise.all([
+          crop.crop_name
+            ? translateText(crop.crop_name, appLanguage, "auto")
+            : "",
+          crop.description
+            ? translateText(crop.description, appLanguage, "auto")
+            : "",
+        ]);
+
+      return {
+        id: String(crop.id),
+        name: translatedName || crop.crop_name || "",
+        description:
+          translatedDescription || crop.description || "",
+      };
+    })
+  );
+
+  setTranslatedCropNames(
+    Object.fromEntries(results.map((item) => [item.id, item.name]))
+  );
+
+  setTranslatedCropDescriptions(
+    Object.fromEntries(
+      results.map((item) => [item.id, item.description])
+    )
+  );
+};
 
   const loadCrops = async () => {
     try {
@@ -2488,6 +2515,11 @@ if (
                         <div className="p-5">
                           <h4 className="text-lg font-bold text-gray-800">
                             {cropDisplayName(crop)}
+                            {crop.description && (
+  <p className="text-sm text-gray-600 mt-2 line-clamp-3">
+    {cropDisplayDescription(crop)}
+  </p>
+)}
                           </h4>
 
                           <p className="text-sm text-gray-500 mt-1">
@@ -2605,6 +2637,11 @@ if (
                       <div className="flex justify-between items-start gap-3">
                         <h3 className="text-xl font-bold text-gray-800">
                           {cropDisplayName(crop)}
+                          {crop.description && (
+  <p className="text-sm text-gray-600 mt-2 line-clamp-3">
+    {cropDisplayDescription(crop)}
+  </p>
+)}
                         </h3>
                         <span className="bg-green-100 text-green-700 text-xs font-semibold px-3 py-1 rounded-full">
                           {T("fresh")}
