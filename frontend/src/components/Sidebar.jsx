@@ -24,23 +24,121 @@ function Sidebar() {
 
   const { language, translate } = useLanguage();
 
-  const [translatedLabels, setTranslatedLabels] = useState({});
+  // Read the role assigned during login.
+  const role = (
+    sessionStorage.getItem("userRole") ||
+    localStorage.getItem("userRole") ||
+    ""
+  ).toLowerCase();
+
+  const isFarmer = role === "farmer";
+  const isBuyer = role === "buyer";
+
+  const dashboardPath =
+    isFarmer
+      ? "/farmer-dashboard"
+      : isBuyer
+        ? "/buyer-dashboard"
+        : "/login";
+
+  // Farmer menu
+  const farmerMenuItems = [
+    {
+      label: "Dashboard",
+      path: "/farmer-dashboard",
+      icon: LayoutDashboard,
+    },
+    {
+      label: "My Crops",
+      path: "/my-crops",
+      icon: Sprout,
+    },
+    {
+      label: "Add Crop",
+      path: "/add-crop",
+      icon: PlusCircle,
+    },
+    {
+      label: "Orders",
+      path: "/orders",
+      icon: ShoppingCart,
+    },
+    {
+      label: "Earnings",
+      path: "/earnings",
+      icon: IndianRupee,
+    },
+    {
+      label: "Weather",
+      path: "/weather",
+      icon: CloudSun,
+    },
+    {
+      label: "Voice Assistant",
+      path: "/voice",
+      icon: Mic,
+    },
+    {
+      label: "Profile",
+      path: "/profile",
+      icon: User,
+    },
+    {
+      label: "Help & Support",
+      path: "/help-support",
+      icon: CircleHelp,
+    },
+  ];
+
+  // Buyer menu
+  const buyerMenuItems = [
+    {
+      label: "Dashboard",
+      path: "/buyer-dashboard",
+      icon: LayoutDashboard,
+    },
+    {
+      label: "My Orders",
+      path: "/buyer-orders",
+      icon: ShoppingCart,
+    },
+    {
+      label: "Weather",
+      path: "/weather",
+      icon: CloudSun,
+    },
+    {
+      label: "Voice Assistant",
+      path: "/voice",
+      icon: Mic,
+    },
+    {
+      label: "Profile",
+      path: "/profile",
+      icon: User,
+    },
+    {
+      label: "Help & Support",
+      path: "/help-support",
+      icon: CircleHelp,
+    },
+  ];
+
+  const menuItems = isFarmer
+    ? farmerMenuItems
+    : isBuyer
+      ? buyerMenuItems
+      : [];
 
   const labels = [
     "Smart Agriculture Platform",
-    "Dashboard",
-    "My Crops",
-    "Add Crop",
-    "Orders",
-    "Earnings",
-    "Weather",
-    "Voice Assistant",
-    "Profile",
-    "Help & Support",
+    ...menuItems.map((item) => item.label),
     "Logout",
     "Open menu",
     "Close menu",
   ];
+
+  const [translatedLabels, setTranslatedLabels] = useState({});
 
   useEffect(() => {
     let cancelled = false;
@@ -57,33 +155,45 @@ function Sidebar() {
         label,
         await translate(label),
       ])
-    ).then((entries) => {
-      if (!cancelled) {
-        setTranslatedLabels(Object.fromEntries(entries));
-      }
-    });
+    )
+      .then((entries) => {
+        if (!cancelled) {
+          setTranslatedLabels(Object.fromEntries(entries));
+        }
+      })
+      .catch((error) => {
+        console.error("Sidebar translation error:", error);
+      });
 
     return () => {
       cancelled = true;
     };
-  }, [language]);
+  }, [language, role]);
 
   const displayLabel = (label) =>
     translatedLabels[label] || label;
 
+  // Logout clears authentication and role.
   const logout = () => {
+    sessionStorage.clear();
     localStorage.clear();
-    navigate("/");
+    navigate("/", { replace: true });
   };
 
+  // Navigate without changing the saved role.
   const goTo = (path) => {
+    if (!sessionStorage.getItem("authToken")) {
+      navigate("/login", { replace: true });
+      return;
+    }
+
     navigate(path);
     setIsOpen(false);
   };
 
   return (
     <>
-      {/* Mobile hamburger button */}
+      {/* Mobile Menu Button */}
       <button
         onClick={() => setIsOpen(!isOpen)}
         className="fixed left-4 top-4 z-[60] rounded-xl bg-green-800 p-3 text-white shadow-lg lg:hidden"
@@ -94,7 +204,7 @@ function Sidebar() {
         {isOpen ? <X size={24} /> : <Menu size={24} />}
       </button>
 
-      {/* Mobile background overlay */}
+      {/* Mobile Overlay */}
       {isOpen && (
         <div
           className="fixed inset-0 z-40 bg-black/50 lg:hidden"
@@ -105,93 +215,52 @@ function Sidebar() {
       {/* Sidebar */}
       <aside
         className={`fixed left-0 top-0 z-50 flex h-dvh w-72 flex-col bg-green-800 text-white shadow-2xl transition-transform duration-300 ${
-          isOpen ? "translate-x-0" : "-translate-x-full"
+          isOpen
+            ? "translate-x-0"
+            : "-translate-x-full"
         } lg:translate-x-0`}
       >
-        {/* Logo */}
+        {/* Header */}
         <div className="border-b border-green-700 p-6">
           <h1 className="text-3xl font-bold">
             🌾 FarmConnect AI
           </h1>
+
           <p className="mt-2 text-sm text-green-200">
             {displayLabel("Smart Agriculture Platform")}
           </p>
         </div>
 
-        {/* Menu */}
+        {/* Navigation */}
         <nav className="mt-6 flex-1 space-y-2 overflow-y-auto px-4 pb-4">
-          <button
-            onClick={() => goTo("/farmer-dashboard")}
-            className="flex w-full items-center gap-4 rounded-xl p-4 transition hover:bg-green-700"
-          >
-            <LayoutDashboard size={22} />
-            {displayLabel("Dashboard")}
-          </button>
+          {menuItems.map((item) => {
+            const Icon = item.icon;
 
-          <button
-            onClick={() => goTo("/my-crops")}
-            className="flex w-full items-center gap-4 rounded-xl p-4 transition hover:bg-green-700"
-          >
-            <Sprout size={22} />
-            {displayLabel("My Crops")}
-          </button>
-
-          <button
-            onClick={() => goTo("/add-crop")}
-            className="flex w-full items-center gap-4 rounded-xl p-4 transition hover:bg-green-700"
-          >
-            <PlusCircle size={22} />
-            {displayLabel("Add Crop")}
-          </button>
-
-          <button
-            onClick={() => goTo("/orders")}
-            className="flex w-full items-center gap-4 rounded-xl p-4 transition hover:bg-green-700"
-          >
-            <ShoppingCart size={22} />
-            {displayLabel("Orders")}
-          </button>
-
-          <button
-            onClick={() => goTo("/earnings")}
-            className="flex w-full items-center gap-4 rounded-xl p-4 transition hover:bg-green-700"
-          >
-            <IndianRupee size={22} />
-            {displayLabel("Earnings")}
-          </button>
-
-          <button
-            onClick={() => goTo("/weather")}
-            className="flex w-full items-center gap-4 rounded-xl p-4 transition hover:bg-green-700"
-          >
-            <CloudSun size={22} />
-            {displayLabel("Weather")}
-          </button>
-
-          <button
-            onClick={() => goTo("/voice")}
-            className="flex w-full items-center gap-4 rounded-xl p-4 transition hover:bg-green-700"
-          >
-            <Mic size={22} />
-            {displayLabel("Voice Assistant")}
-          </button>
-
-          <button
-            onClick={() => goTo("/profile")}
-            className="flex w-full items-center gap-4 rounded-xl p-4 transition hover:bg-green-700"
-          >
-            <User size={22} />
-            {displayLabel("Profile")}
-          </button>
-
-          <button
-            onClick={() => goTo("/help-support")}
-            className="flex w-full items-center gap-4 rounded-xl p-4 transition hover:bg-green-700"
-          >
-            <CircleHelp size={22} />
-            {displayLabel("Help & Support")}
-          </button>
+            return (
+              <button
+                key={item.path}
+                onClick={() => goTo(item.path)}
+                className="flex w-full items-center gap-4 rounded-xl p-4 transition hover:bg-green-700"
+              >
+                <Icon size={22} />
+                {displayLabel(item.label)}
+              </button>
+            );
+          })}
         </nav>
+
+        {/* Invalid Role Message */}
+        {!isFarmer && !isBuyer && (
+          <div className="px-4 pb-4 text-sm text-yellow-200">
+            Please log in to access your dashboard.
+            <button
+              onClick={() => navigate("/login")}
+              className="mt-2 block font-semibold underline"
+            >
+              Login
+            </button>
+          </div>
+        )}
 
         {/* Logout */}
         <div className="border-t border-green-700 p-4">

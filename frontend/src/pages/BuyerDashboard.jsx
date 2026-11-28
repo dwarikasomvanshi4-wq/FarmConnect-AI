@@ -1341,35 +1341,49 @@ const handleVoiceCommand = async (spokenText) => {
     return speak(voiceT("help"));
   }
 
-  if (
-    commands.some(
-      (text) =>
-        text.includes("weather") ||
-        text.includes("मौसम") ||
-        text.includes("ಹವಾಮಾನ")
-    )
-  ) {
-    speak(voiceT("openingWeather"), () => navigate("/weather"));
+  
+// Weather command - shared by buyers and farmers
+if (
+  commands.some(
+    (text) =>
+      text.includes("weather") ||
+      text.includes("मौसम") ||
+      text.includes("ಹವಾಮಾನ")
+  )
+) {
+  speak(voiceT("openingWeather"), () => {
+    navigate("/weather");
+  });
+  return;
+}
+
+// My Orders command - buyer only
+if (
+  commands.some(
+    (text) =>
+      text.includes("my orders") ||
+      text.includes("show orders") ||
+      text.includes("show my order") ||
+      text.includes("track my order") ||
+      text.includes("order status") ||
+      text.includes("मेरे ऑर्डर") ||
+      text.includes("ऑर्डर दिखाओ") ||
+      text.includes("ನನ್ನ ಆರ್ಡರ್") ||
+      text.includes("ಆರ್ಡರ್ ತೋರಿಸು")
+  )
+) {
+  const role = sessionStorage.getItem("userRole")?.toLowerCase();
+
+  if (role !== "buyer") {
+    speak("This option is available for buyers only.");
     return;
   }
 
-  if (
-    commands.some(
-      (text) =>
-        text.includes("my orders") ||
-        text.includes("show orders") ||
-        text.includes("show my order") ||
-        text.includes("track my order") ||
-        text.includes("order status") ||
-        text.includes("मेरे ऑर्डर") ||
-        text.includes("ऑर्डर दिखाओ") ||
-        text.includes("ನನ್ನ ಆರ್ಡರ್") ||
-        text.includes("ಆರ್ಡರ್ ತೋರಿಸು")
-    )
-  ) {
-    speak(voiceT("openingOrders"), () => navigate("/buyer-orders"));
-    return;
-  }
+  speak(voiceT("openingOrders"), () => {
+    navigate("/buyer-orders");
+  });
+  return;
+}
 
   if (
     commands.some(
@@ -1384,20 +1398,30 @@ const handleVoiceCommand = async (spokenText) => {
     return;
   }
 
-  if (
-    commands.some(
-      (text) =>
-        text.includes("open dashboard") ||
-        text.includes("go to dashboard") ||
-        text === "dashboard" ||
-        text === "home" ||
-        text.includes("मुख्य पृष्ठ") ||
-        text.includes("ಡ್ಯಾಶ್‌ಬೋರ್ಡ್")
-    )
-  ) {
-    scrollToTop();
-    return speak(voiceT("dashboard"));
+  
+if (
+  commands.some(
+    (text) =>
+      text.includes("open dashboard") ||
+      text.includes("go to dashboard") ||
+      text === "dashboard" ||
+      text === "home" ||
+      text.includes("मुख्य पृष्ठ") ||
+      text.includes("डैशबोर्ड") ||
+      text.includes("ಡ್ಯಾಶ್‌ಬೋರ್ಡ್")
+  )
+) {
+  const role = sessionStorage.getItem("userRole")?.toLowerCase();
+
+  if (role !== "buyer") {
+    speak("You are not logged in as a buyer.");
+    return;
   }
+
+  navigate("/buyer-dashboard");
+  return speak(voiceT("dashboard"));
+}
+
 
   const shouldShowCrops = commands.some((text) =>
     showCropsCommands.some((phrase) =>
