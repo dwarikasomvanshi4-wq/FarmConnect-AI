@@ -164,13 +164,18 @@ const buyerName = sessionStorage.getItem("userName") || "Buyer";
   const voiceT = (key) =>
     messages[language]?.[key] || messages["en-IN"][key] || "";
 
-  const normalizeText = (value) =>
-    String(value || "")
-      .toLowerCase()
-      .normalize("NFC")
-      .replace(/[.,!?।]/g, "")
-      .replace(/\s+/g, " ")
-      .trim();
+ 
+const normalizeText = (value) =>
+  String(value || "")
+    .toLowerCase()
+    .normalize("NFC")
+    .replace(/[०-९]/g, (digit) =>
+      String("०१२३४५६७८९".indexOf(digit))
+    )
+    .replace(/[\u200B-\u200D\uFEFF]/g, "")
+    .replace(/[.,!?।]/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
 
   const speak = (message, onFinished) => {
     setVoiceMessage(message);
@@ -836,13 +841,17 @@ const buyerName = sessionStorage.getItem("userName") || "Buyer";
      
 
     // Purchase commands in English, Hindi and Kannada.
-    const purchasePatterns = [
-      /\b(?:buy|order|purchase|get)\s+(\d+(?:\.\d+)?)\s*(?:kg|kgs|kilograms?|kilos?)\s+(?:of\s+)?(.+)$/,
-      /(\d+(?:\.\d+)?)\s*(?:kg|kgs|kilograms?)\s+(.+?)\s*(?:खरीदो|खरीदें|ऑर्डर करो|मंगाओ)$/,
-      /(?:खरीदो|खरीदें|ऑर्डर करो|मंगाओ)\s+(\d+(?:\.\d+)?)\s*(?:किलो|किलोग्राम|केजी)\s+(.+)$/,
-      /(\d+(?:\.\d+)?)\s*(?:ಕೆಜಿ|ಕಿಲೋ|ಕಿಲೋಗ್ರಾಂ)\s+(.+?)\s*(?:ಖರೀದಿಸು|ಖರೀದಿಸಿ|ಆರ್ಡರ್ ಮಾಡು)$/,
-      /(?:ಖರೀದಿಸು|ಖರೀದಿಸಿ|ಆರ್ಡರ್ ಮಾಡು)\s+(\d+(?:\.\d+)?)\s*(?:ಕೆಜಿ|ಕಿಲೋ|ಕಿಲೋಗ್ರಾಂ)\s+(.+)$/,
-    ];
+    
+const purchasePatterns = [
+  /\b(?:buy|order|purchase|get)\s+(\d+(?:\.\d+)?)\s*(?:kg|kgs|kilograms?|kilos?)\s+(?:of\s+)?(.+)$/,
+  /(\d+(?:\.\d+)?)\s*(?:kg|kgs|kilograms?)\s+(.+?)\s*(?:buy|order|purchase|get)$/,
+  /(\d+(?:\.\d+)?)\s*(?:kg|kgs|kilograms?)\s+(.+?)\s*(?:खरीदो|खरीदें|ऑर्डर करो|मंगाओ)$/,
+  /(?:खरीदो|खरीदें|ऑर्डर करो|मंगाओ)\s+(\d+(?:\.\d+)?)\s*(?:किलो|किलोग्राम|केजी)\s+(.+)$/,
+  /(\d+(?:\.\d+)?)\s*(?:किलो|किलोग्राम|केजी)\s+(.+?)\s*(?:खरीदो|खरीदें|ऑर्डर करो|मंगाओ)$/,
+  /(\d+(?:\.\d+)?)\s*(?:ಕೆಜಿ|ಕಿಲೋ|ಕಿಲೋಗ್ರಾಂ)\s+(.+?)\s*(?:ಖರೀದಿಸು|ಖರೀದಿಸಿ|ಆರ್ಡರ್ ಮಾಡು)$/,
+  /(?:ಖರೀದಿಸು|ಖರೀದಿಸಿ|ಆರ್ಡರ್ ಮಾಡು)\s+(\d+(?:\.\d+)?)\s*(?:ಕೆಜಿ|ಕಿಲೋ|ಕಿಲೋಗ್ರಾಂ)\s+(.+)$/,
+];
+
 
     let purchaseMatch = null;
 
@@ -852,25 +861,29 @@ const buyerName = sessionStorage.getItem("userName") || "Buyer";
     }
 
     if (purchaseMatch) {
-      const quantity = Number(purchaseMatch[1]);
+  const quantity = Number(purchaseMatch[1]);
 
-      const cropName = purchaseMatch[2]
-        .replace(/\b(please|now|for me)\b/g, "")
-        .replace(/^(of|का|की|के)\s+/g, "")
-        .replace(/(कृपया|प्लीज|ದಯವಿಟ್ಟು)$/g, "")
-        .trim();
+  const cropName = purchaseMatch[2]
+    .replace(/\b(please|now|for me|of)\b/g, "")
+    .replace(/\b(buy|order|purchase|get)\b/g, "")
+    .replace(/खरीदो|खरीदें|खरीदना है|ऑर्डर करो|मंगाओ/g, "")
+    .replace(/खरीदना|कृपया|प्लीज/g, "")
+    .replace(/ಖರೀದಿಸು|ಖರೀದಿಸಿ|ಖರೀದಿಸಬೇಕು|ಆರ್ಡರ್ ಮಾಡು/g, "")
+    .replace(/ದಯವಿಟ್ಟು/g, "")
+    .replace(/^(का|की|के)\s+/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
 
-      const crop = findCropByVoice(cropName);
+  const crop = findCropByVoice(cropName);
 
-      if (!crop) {
-        setSearch(cropName);
-        scrollToCrops();
-        return speak(voiceT("noCrop"));
-      }
+  if (!crop) {
+    setSearch(cropName);
+    scrollToCrops();
+    return speak(voiceT("noCrop"));
+  }
 
-      return beginVoicePurchase(crop, quantity);
-    }
-
+  return beginVoicePurchase(crop, quantity);
+}
     // Search commands
     const searchPatterns = [
       /^(?:can you\s+)?(?:search for|search|find|find me|show me|look for)\s+(.+)$/,
