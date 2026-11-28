@@ -237,6 +237,7 @@ const buyerName = sessionStorage.getItem("userName") || "Buyer";
         : [];
 
       setCrops(data);
+      console.log("Sample product data:", data[0]);
     } catch (error) {
       console.error("Crop error:", error);
       setCrops([]);
