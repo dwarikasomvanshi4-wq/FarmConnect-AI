@@ -1,4 +1,5 @@
 import { createContext, useContext, useState, useEffect } from "react";
+import { translateText } from "../services/translationService";
 
 const LanguageContext = createContext();
 
@@ -228,9 +229,13 @@ export function LanguageProvider({ children }) {
 
   const t = (key) =>
     translations[language]?.[key] || translations.en[key] || key;
+  const translate = (text, sourceLanguage = "auto") =>
+  translateText(text, language, sourceLanguage);
 
   return (
-    <LanguageContext.Provider value={{ language, setLanguage, t }}>
+    <LanguageContext.Provider
+  value={{ language, setLanguage, t, translate }}
+   >
       {children}
     </LanguageContext.Provider>
   );
@@ -245,3 +250,4 @@ export function useLanguage() {
 
   return context;
 }
+export default LanguageProvider;

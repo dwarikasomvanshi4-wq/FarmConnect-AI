@@ -1,11 +1,28 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { MessageCircle, X, Send, Loader2 } from "lucide-react";
+import { MessageCircle, X, Loader2 } from "lucide-react";
 import api from "../services/api";
+import { useLanguage } from "../i18n/LanguageContext";
+
+const staticLabels = [
+  "Messages",
+  "Your buyer and farmer conversations",
+  "Close messages",
+  "Loading conversations...",
+  "No conversations yet",
+  "Your conversations will appear here when someone sends a message.",
+  "User",
+  "Order",
+  "No message text",
+  "New messages refresh automatically",
+  "Open messages",
+  "You have received a new message!",
+];
 
 function GlobalChatWidget() {
   const navigate = useNavigate();
+  const { language, translate } = useLanguage();
 
   const email =
     sessionStorage.getItem("userEmail") ||
@@ -18,6 +35,10 @@ function GlobalChatWidget() {
   const [toast, setToast] = useState("");
   const [openingOrderId, setOpeningOrderId] = useState(null);
 
+  const [translatedLabels, setTranslatedLabels] = useState({});
+  const [translatedDynamicText, setTranslatedDynamicText] = useState({});
+
+  const translationCache = useRef({});
   const previousUnreadRef = useRef(null);
   const toastTimerRef = useRef(null);
 
@@ -26,6 +47,105 @@ function GlobalChatWidget() {
       total + Number(conversation.unread_count || 0),
     0
   );
+
+  // Translate fixed widget labels.
+  useEffect(() => {
+    let cancelled = false;
+
+    if (language === "en") {
+      setTranslatedLabels({});
+      return () => {
+        cancelled = true;
+      };
+    }
+
+    Promise.all(
+      staticLabels.map(async (label) => {
+        const cacheKey = `${language}:${label}`;
+
+        if (translationCache.current[cacheKey]) {
+          return [label, translationCache.current[cacheKey]];
+        }
+
+        const result = await translate(label);
+        translationCache.current[cacheKey] = result;
+
+        return [label, result];
+      })
+    ).then((entries) => {
+      if (!cancelled) {
+        setTranslatedLabels(Object.fromEntries(entries));
+      }
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [language]);
+
+  const displayLabel = (value) =>
+    translatedLabels[value] || value;
+
+  // Translate crop names and chat messages.
+  useEffect(() => {
+    let cancelled = false;
+
+    if (language === "en") {
+      setTranslatedDynamicText({});
+      return () => {
+        cancelled = true;
+      };
+    }
+
+    const dynamicTexts = conversations.flatMap((conversation) => [
+      conversation.crop_name,
+      conversation.last_message,
+    ]);
+
+    const uniqueTexts = [
+      ...new Set(
+        dynamicTexts.filter(
+          (value) => typeof value === "string" && value.trim()
+        )
+      ),
+    ];
+
+    const translateMissingTexts = async () => {
+      const entries = await Promise.all(
+        uniqueTexts.map(async (value) => {
+          const cacheKey = `${language}:${value}`;
+
+          if (translationCache.current[cacheKey]) {
+            return [value, translationCache.current[cacheKey]];
+          }
+
+          const result = await translate(value);
+
+          translationCache.current[cacheKey] = result;
+
+          return [value, result];
+        })
+      );
+
+      if (!cancelled) {
+        setTranslatedDynamicText((previous) => ({
+          ...previous,
+          ...Object.fromEntries(entries),
+        }));
+      }
+    };
+
+    translateMissingTexts();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [language, conversations]);
+
+  const displayDynamicText = (value) => {
+    if (!value) return value;
+    return translatedDynamicText[value] || value;
+  };
 
   const loadConversations = useCallback(async () => {
     if (!email) {
@@ -47,8 +167,6 @@ function GlobalChatWidget() {
         0
       );
 
-      // Don't show a notification for messages that were already unread
-      // when the widget first loaded.
       if (
         previousUnreadRef.current !== null &&
         unreadTotal > previousUnreadRef.current
@@ -142,13 +260,20 @@ function GlobalChatWidget() {
 
     if (Number.isNaN(date.getTime())) return "";
 
-    return date.toLocaleTimeString([], {
+    const locale =
+      language === "hi"
+        ? "hi-IN"
+        : language === "kn"
+        ? "kn-IN"
+        : "en-IN";
+
+    return date.toLocaleTimeString(locale, {
       hour: "2-digit",
       minute: "2-digit",
     });
   };
 
-  // Don't display the widget on pages where the user isn't logged in.
+  // Don't display the widget when the user isn't logged in.
   if (!email) return null;
 
   return (
@@ -157,12 +282,14 @@ function GlobalChatWidget() {
       {toast && (
         <div className="fixed bottom-24 right-5 z-[100] flex items-center gap-3 rounded-xl bg-green-700 px-4 py-3 text-sm font-semibold text-white shadow-xl">
           <MessageCircle size={19} />
-          <span>{toast}</span>
+
+          <span>{displayLabel(toast)}</span>
+
           <button
             type="button"
             onClick={() => setToast("")}
             className="ml-2 rounded-full p-1 hover:bg-green-600"
-            aria-label="Close notification"
+            aria-label={displayLabel("Close messages")}
           >
             <X size={16} />
           </button>
@@ -174,9 +301,12 @@ function GlobalChatWidget() {
         <div className="fixed bottom-24 right-5 z-[99] flex h-[min(520px,calc(100vh-140px))] w-[min(380px,calc(100vw-32px))] flex-col overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-2xl">
           <div className="flex items-center justify-between bg-green-700 px-5 py-4 text-white">
             <div>
-              <h2 className="text-lg font-bold">Messages</h2>
+              <h2 className="text-lg font-bold">
+                {displayLabel("Messages")}
+              </h2>
+
               <p className="text-xs text-green-100">
-                Your buyer and farmer conversations
+                {displayLabel("Your buyer and farmer conversations")}
               </p>
             </div>
 
@@ -184,7 +314,7 @@ function GlobalChatWidget() {
               type="button"
               onClick={() => setIsOpen(false)}
               className="rounded-full p-2 hover:bg-green-600"
-              aria-label="Close messages"
+              aria-label={displayLabel("Close messages")}
             >
               <X size={20} />
             </button>
@@ -194,30 +324,43 @@ function GlobalChatWidget() {
             {loading ? (
               <div className="flex h-40 items-center justify-center gap-2 text-gray-500">
                 <Loader2 className="animate-spin" size={20} />
-                <span>Loading conversations...</span>
+
+                <span>
+                  {displayLabel("Loading conversations...")}
+                </span>
               </div>
             ) : conversations.length === 0 ? (
               <div className="flex h-48 flex-col items-center justify-center px-6 text-center">
-                <MessageCircle size={38} className="mb-3 text-gray-300" />
+                <MessageCircle
+                  size={38}
+                  className="mb-3 text-gray-300"
+                />
+
                 <p className="font-semibold text-gray-700">
-                  No conversations yet
+                  {displayLabel("No conversations yet")}
                 </p>
+
                 <p className="mt-1 text-sm text-gray-500">
-                  Your conversations will appear here when someone sends a
-                  message.
+                  {displayLabel(
+                    "Your conversations will appear here when someone sends a message."
+                  )}
                 </p>
               </div>
             ) : (
               <div className="divide-y divide-gray-100">
                 {conversations.map((conversation) => {
-                  const unread = Number(conversation.unread_count || 0);
+                  const unread = Number(
+                    conversation.unread_count || 0
+                  );
 
                   return (
                     <button
                       key={conversation.order_id}
                       type="button"
                       onClick={() => openConversation(conversation)}
-                      disabled={openingOrderId === conversation.order_id}
+                      disabled={
+                        openingOrderId === conversation.order_id
+                      }
                       className="flex w-full items-center gap-3 px-4 py-4 text-left transition hover:bg-green-50 disabled:opacity-60"
                     >
                       <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-green-100 text-green-700">
@@ -227,7 +370,9 @@ function GlobalChatWidget() {
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center justify-between gap-2">
                           <p className="truncate text-sm font-bold text-gray-800">
-                            {conversation.other_name || conversation.other_email || "User"}
+                            {conversation.other_name ||
+                              conversation.other_email ||
+                              displayLabel("User")}
                           </p>
 
                           <span className="shrink-0 text-xs text-gray-400">
@@ -236,12 +381,15 @@ function GlobalChatWidget() {
                         </div>
 
                         <p className="mt-1 truncate text-xs text-gray-500">
-                          {conversation.crop_name || "Order"} · Order #
-                          {conversation.order_id}
+                          {displayDynamicText(conversation.crop_name) ||
+                            displayLabel("Order")}{" "}
+                          · Order # {conversation.order_id}
                         </p>
 
                         <p className="mt-1 truncate text-sm text-gray-600">
-                          {conversation.last_message || "No message text"}
+                          {displayDynamicText(
+                            conversation.last_message
+                          ) || displayLabel("No message text")}
                         </p>
                       </div>
 
@@ -263,7 +411,7 @@ function GlobalChatWidget() {
           </div>
 
           <div className="border-t border-gray-100 px-4 py-3 text-center text-xs text-gray-400">
-            New messages refresh automatically
+            {displayLabel("New messages refresh automatically")}
           </div>
         </div>
       )}
@@ -276,8 +424,8 @@ function GlobalChatWidget() {
           setToast("");
         }}
         className="fixed bottom-3 right-3 z-[98] flex h-12 w-12 items-center justify-center rounded-full bg-green-700 text-white shadow-xl transition hover:scale-105 hover:bg-green-800 sm:bottom-5 sm:right-5 sm:h-14 sm:w-14"
-        aria-label="Open messages"
-        title="Messages"
+        aria-label={displayLabel("Open messages")}
+        title={displayLabel("Messages")}
       >
         {isOpen ? <X size={25} /> : <MessageCircle size={26} />}
 

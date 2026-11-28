@@ -3,6 +3,7 @@ import { useState, useRef, useEffect } from "react";
 import axios from "axios";
 import { Link, useNavigate } from "react-router-dom";
 import { useLanguage } from "../i18n/LanguageContext";
+import { translateText } from "../services/translationService";
 
 function Register() {
   const { language, setLanguage } = useLanguage();
@@ -31,7 +32,7 @@ function Register() {
   const recognitionRef = useRef(null);
 
   const API_URL =
-  import.meta.env.VITE_API_URL || "http://127.0.0.1:5000";
+    import.meta.env.VITE_API_URL || "http://127.0.0.1:5000";
 
   const content = {
     en: {
@@ -69,22 +70,28 @@ function Register() {
       passwordHidden: "Password entered",
       voiceFailed: "Voice input failed. Please try again.",
       startFailed: "Unable to start voice input. Please try again.",
-      otpSentMessage: "Registration OTP sent to your email. Please check your inbox and spam folder.",
+      otpSentMessage:
+        "Registration OTP sent to your email. Please check your inbox and spam folder.",
       otpSuccess: "Registration successful! You can now log in.",
       otpRequired: "Please enter the OTP received in your email.",
       confirmationLabel: "Voice Confirmation",
       invalidPhone: "Please enter a valid 10-digit mobile number.",
       requiredDetails: "Please enter your name and email.",
-      confirmVoice: "Please confirm or reject the pending voice input first.",
+      confirmVoice:
+        "Please confirm or reject the pending voice input first.",
       otpFailed: "Unable to send registration OTP. Please try again.",
       incorrectOtp: "Incorrect OTP. Please try again.",
       expiredOtp: "OTP expired. Please register again.",
-      tooManyAttempts: "Too many incorrect attempts. Please register again.",
+      tooManyAttempts:
+        "Too many incorrect attempts. Please register again.",
       noPending: "No pending registration found. Please register again.",
       emailExists: "Email already registered.",
       registrationFailed: "Registration failed. Please try again.",
-      verifyFailed: "OTP verification failed. Please check the code and try again.",
+      verifyFailed:
+        "OTP verification failed. Please check the code and try again.",
       otpPrompt: "Enter the verification code sent to",
+      chooseLanguage: "Choose language",
+      accountType: "Account type",
     },
 
     hi: {
@@ -107,7 +114,8 @@ function Register() {
       speak: "बोलें",
       listening: "सुन रही हूँ...",
       voiceError: "इस ब्राउज़र में वॉइस इनपुट उपलब्ध नहीं है।",
-      voicePermission: "माइक्रोफ़ोन की अनुमति दें और फिर कोशिश करें।",
+      voicePermission:
+        "माइक्रोफ़ोन की अनुमति दें और फिर कोशिश करें।",
       sending: "OTP भेजा जा रहा है...",
       verifying: "सत्यापित किया जा रहा है...",
       confirmPrompt: "मैंने सुना",
@@ -121,23 +129,34 @@ function Register() {
       role: "खाते का प्रकार",
       passwordHidden: "पासवर्ड दर्ज किया गया",
       voiceFailed: "वॉइस इनपुट विफल हुआ। फिर से कोशिश करें।",
-      startFailed: "वॉइस इनपुट शुरू नहीं हो पाया। फिर से कोशिश करें।",
-      otpSentMessage: "पंजीकरण OTP आपके ईमेल पर भेज दिया गया है। कृपया अपना इनबॉक्स और स्पैम फ़ोल्डर जाँचें।",
+      startFailed:
+        "वॉइस इनपुट शुरू नहीं हो पाया। फिर से कोशिश करें।",
+      otpSentMessage:
+        "पंजीकरण OTP आपके ईमेल पर भेज दिया गया है। कृपया अपना इनबॉक्स और स्पैम फ़ोल्डर जाँचें।",
       otpSuccess: "पंजीकरण सफल रहा! अब आप लॉगिन कर सकते हैं।",
       otpRequired: "कृपया अपने ईमेल पर प्राप्त OTP दर्ज करें।",
       confirmationLabel: "आवाज़ की पुष्टि",
-      invalidPhone: "कृपया सही 10 अंकों का मोबाइल नंबर दर्ज करें।",
+      invalidPhone:
+        "कृपया सही 10 अंकों का मोबाइल नंबर दर्ज करें।",
       requiredDetails: "कृपया अपना नाम और ईमेल दर्ज करें।",
-      confirmVoice: "कृपया पहले वॉइस इनपुट की पुष्टि करें या उसे अस्वीकार करें।",
-      otpFailed: "पंजीकरण OTP भेजने में समस्या हुई। कृपया फिर कोशिश करें।",
+      confirmVoice:
+        "कृपया पहले वॉइस इनपुट की पुष्टि करें या उसे अस्वीकार करें।",
+      otpFailed:
+        "पंजीकरण OTP भेजने में समस्या हुई। कृपया फिर कोशिश करें।",
       incorrectOtp: "गलत OTP। कृपया फिर से कोशिश करें।",
-      expiredOtp: "OTP समाप्त हो गया है। कृपया फिर से पंजीकरण करें।",
-      tooManyAttempts: "बहुत बार गलत OTP दर्ज किया गया। कृपया फिर से पंजीकरण करें।",
-      noPending: "कोई लंबित पंजीकरण नहीं मिला। कृपया फिर से पंजीकरण करें।",
+      expiredOtp:
+        "OTP समाप्त हो गया है। कृपया फिर से पंजीकरण करें।",
+      tooManyAttempts:
+        "बहुत बार गलत OTP दर्ज किया गया। कृपया फिर से पंजीकरण करें।",
+      noPending:
+        "कोई लंबित पंजीकरण नहीं मिला। कृपया फिर से पंजीकरण करें।",
       emailExists: "यह ईमेल पहले से पंजीकृत है।",
       registrationFailed: "पंजीकरण विफल हुआ। कृपया फिर कोशिश करें।",
-      verifyFailed: "OTP सत्यापन विफल हुआ। कृपया OTP जाँचें और फिर कोशिश करें।",
+      verifyFailed:
+        "OTP सत्यापन विफल हुआ। कृपया OTP जाँचें और फिर कोशिश करें।",
       otpPrompt: "इस ईमेल पर भेजा गया सत्यापन कोड दर्ज करें:",
+      chooseLanguage: "भाषा चुनें",
+      accountType: "खाते का प्रकार",
     },
 
     kn: {
@@ -160,7 +179,8 @@ function Register() {
       speak: "ಮಾತನಾಡಿ",
       listening: "ಕೇಳಲಾಗುತ್ತಿದೆ...",
       voiceError: "ಈ ಬ್ರೌಸರ್‌ನಲ್ಲಿ ಧ್ವನಿ ಇನ್‌ಪುಟ್ ಲಭ್ಯವಿಲ್ಲ.",
-      voicePermission: "ದಯವಿಟ್ಟು ಮೈಕ್ರೋಫೋನ್ ಅನುಮತಿಯನ್ನು ನೀಡಿ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.",
+      voicePermission:
+        "ದಯವಿಟ್ಟು ಮೈಕ್ರೋಫೋನ್ ಅನುಮತಿಯನ್ನು ನೀಡಿ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.",
       sending: "OTP ಕಳುಹಿಸಲಾಗುತ್ತಿದೆ...",
       verifying: "ಪರಿಶೀಲಿಸಲಾಗುತ್ತಿದೆ...",
       confirmPrompt: "ನಾನು ಕೇಳಿದ್ದು",
@@ -168,29 +188,47 @@ function Register() {
       yes: "ಹೌದು, ಖಚಿತಪಡಿಸಿ",
       no: "ಇಲ್ಲ, ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ",
       summaryTitle: "ನಿಮ್ಮ ವಿವರಗಳನ್ನು ಪರಿಶೀಲಿಸಿ",
-      summarySubtitle: "ದಯವಿಟ್ಟು ನಿಮ್ಮ ನೋಂದಣಿ ಮಾಹಿತಿಯನ್ನು ಪರಿಶೀಲಿಸಿ.",
+      summarySubtitle:
+        "ದಯವಿಟ್ಟು ನಿಮ್ಮ ನೋಂದಣಿ ಮಾಹಿತಿಯನ್ನು ಪರಿಶೀಲಿಸಿ.",
       confirmSend: "ಖಚಿತಪಡಿಸಿ ಮತ್ತು OTP ಕಳುಹಿಸಿ",
       editDetails: "ವಿವರಗಳನ್ನು ತಿದ್ದುಪಡಿ ಮಾಡಿ",
       role: "ಖಾತೆಯ ಪ್ರಕಾರ",
       passwordHidden: "ಪಾಸ್‌ವರ್ಡ್ ನಮೂದಿಸಲಾಗಿದೆ",
-      voiceFailed: "ಧ್ವನಿ ಇನ್‌ಪುಟ್ ವಿಫಲವಾಗಿದೆ. ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.",
-      startFailed: "ಧ್ವನಿ ಇನ್‌ಪುಟ್ ಪ್ರಾರಂಭಿಸಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ.",
-      otpSentMessage: "ನೋಂದಣಿ OTP ನಿಮ್ಮ ಇಮೇಲ್‌ಗೆ ಕಳುಹಿಸಲಾಗಿದೆ. ದಯವಿಟ್ಟು ನಿಮ್ಮ ಇನ್‌ಬಾಕ್ಸ್ ಮತ್ತು ಸ್ಪ್ಯಾಮ್ ಫೋಲ್ಡರ್ ಪರಿಶೀಲಿಸಿ.",
-      otpSuccess: "ನೋಂದಣಿ ಯಶಸ್ವಿಯಾಗಿದೆ! ಈಗ ನೀವು ಲಾಗಿನ್ ಮಾಡಬಹುದು.",
-      otpRequired: "ದಯವಿಟ್ಟು ನಿಮ್ಮ ಇಮೇಲ್‌ಗೆ ಬಂದ OTP ನಮೂದಿಸಿ.",
+      voiceFailed:
+        "ಧ್ವನಿ ಇನ್‌ಪುಟ್ ವಿಫಲವಾಗಿದೆ. ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.",
+      startFailed:
+        "ಧ್ವನಿ ಇನ್‌ಪುಟ್ ಪ್ರಾರಂಭಿಸಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ.",
+      otpSentMessage:
+        "ನೋಂದಣಿ OTP ನಿಮ್ಮ ಇಮೇಲ್‌ಗೆ ಕಳುಹಿಸಲಾಗಿದೆ. ದಯವಿಟ್ಟು ನಿಮ್ಮ ಇನ್‌ಬಾಕ್ಸ್ ಮತ್ತು ಸ್ಪ್ಯಾಮ್ ಫೋಲ್ಡರ್ ಪರಿಶೀಲಿಸಿ.",
+      otpSuccess:
+        "ನೋಂದಣಿ ಯಶಸ್ವಿಯಾಗಿದೆ! ಈಗ ನೀವು ಲಾಗಿನ್ ಮಾಡಬಹುದು.",
+      otpRequired:
+        "ದಯವಿಟ್ಟು ನಿಮ್ಮ ಇಮೇಲ್‌ಗೆ ಬಂದ OTP ನಮೂದಿಸಿ.",
       confirmationLabel: "ಧ್ವನಿ ದೃಢೀಕರಣ",
-      invalidPhone: "ದಯವಿಟ್ಟು ಸರಿಯಾದ 10 ಅಂಕಿಗಳ ಮೊಬೈಲ್ ಸಂಖ್ಯೆಯನ್ನು ನಮೂದಿಸಿ.",
-      requiredDetails: "ದಯವಿಟ್ಟು ನಿಮ್ಮ ಹೆಸರು ಮತ್ತು ಇಮೇಲ್ ನಮೂದಿಸಿ.",
-      confirmVoice: "ದಯವಿಟ್ಟು ಮೊದಲು ಧ್ವನಿ ಇನ್‌ಪುಟ್ ಅನ್ನು ದೃಢೀಕರಿಸಿ ಅಥವಾ ತಿರಸ್ಕರಿಸಿ.",
-      otpFailed: "ನೋಂದಣಿ OTP ಕಳುಹಿಸಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ. ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.",
+      invalidPhone:
+        "ದಯವಿಟ್ಟು ಸರಿಯಾದ 10 ಅಂಕಿಗಳ ಮೊಬೈಲ್ ಸಂಖ್ಯೆಯನ್ನು ನಮೂದಿಸಿ.",
+      requiredDetails:
+        "ದಯವಿಟ್ಟು ನಿಮ್ಮ ಹೆಸರು ಮತ್ತು ಇಮೇಲ್ ನಮೂದಿಸಿ.",
+      confirmVoice:
+        "ದಯವಿಟ್ಟು ಮೊದಲು ಧ್ವನಿ ಇನ್‌ಪುಟ್ ಅನ್ನು ದೃಢೀಕರಿಸಿ ಅಥವಾ ತಿರಸ್ಕರಿಸಿ.",
+      otpFailed:
+        "ನೋಂದಣಿ OTP ಕಳುಹಿಸಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ. ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.",
       incorrectOtp: "ತಪ್ಪಾದ OTP. ದಯವಿಟ್ಟು ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.",
-      expiredOtp: "OTP ಅವಧಿ ಮುಗಿದಿದೆ. ದಯವಿಟ್ಟು ಮತ್ತೆ ನೋಂದಾಯಿಸಿ.",
-      tooManyAttempts: "ಹಲವಾರು ಬಾರಿ ತಪ್ಪಾದ OTP ನಮೂದಿಸಲಾಗಿದೆ. ಮತ್ತೆ ನೋಂದಾಯಿಸಿ.",
-      noPending: "ಯಾವುದೇ ಬಾಕಿ ನೋಂದಣಿ ಕಂಡುಬಂದಿಲ್ಲ. ದಯವಿಟ್ಟು ಮತ್ತೆ ನೋಂದಾಯಿಸಿ.",
+      expiredOtp:
+        "OTP ಅವಧಿ ಮುಗಿದಿದೆ. ದಯವಿಟ್ಟು ಮತ್ತೆ ನೋಂದಾಯಿಸಿ.",
+      tooManyAttempts:
+        "ಹಲವಾರು ಬಾರಿ ತಪ್ಪಾದ OTP ನಮೂದಿಸಲಾಗಿದೆ. ಮತ್ತೆ ನೋಂದಾಯಿಸಿ.",
+      noPending:
+        "ಯಾವುದೇ ಬಾಕಿ ನೋಂದಣಿ ಕಂಡುಬಂದಿಲ್ಲ. ದಯವಿಟ್ಟು ಮತ್ತೆ ನೋಂದಾಯಿಸಿ.",
       emailExists: "ಈ ಇಮೇಲ್ ಈಗಾಗಲೇ ನೋಂದಾಯಿಸಲಾಗಿದೆ.",
-      registrationFailed: "ನೋಂದಣಿ ವಿಫಲವಾಗಿದೆ. ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.",
-      verifyFailed: "OTP ಪರಿಶೀಲನೆ ವಿಫಲವಾಗಿದೆ. ದಯವಿಟ್ಟು OTP ಪರಿಶೀಲಿಸಿ.",
-      otpPrompt: "ಈ ಇಮೇಲ್‌ಗೆ ಕಳುಹಿಸಿದ ಪರಿಶೀಲನಾ ಕೋಡ್ ನಮೂದಿಸಿ:",
+      registrationFailed:
+        "ನೋಂದಣಿ ವಿಫಲವಾಗಿದೆ. ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.",
+      verifyFailed:
+        "OTP ಪರಿಶೀಲನೆ ವಿಫಲವಾಗಿದೆ. ದಯವಿಟ್ಟು OTP ಪರಿಶೀಲಿಸಿ.",
+      otpPrompt:
+        "ಈ ಇಮೇಲ್‌ಗೆ ಕಳುಹಿಸಿದ ಪರಿಶೀಲನಾ ಕೋಡ್ ನಮೂದಿಸಿ:",
+      chooseLanguage: "ಭಾಷೆಯನ್ನು ಆಯ್ಕೆಮಾಡಿ",
+      accountType: "ಖಾತೆಯ ಪ್ರಕಾರ",
     },
   };
 
@@ -220,6 +258,28 @@ function Register() {
     utterance.rate = 0.9;
 
     window.speechSynthesis.speak(utterance);
+  };
+
+  const translateBackendError = async (
+    backendMessage,
+    fallback
+  ) => {
+    if (!backendMessage) {
+      return fallback;
+    }
+
+    try {
+      const translated = await translateText(
+        backendMessage,
+        language,
+        "auto"
+      );
+
+      return translated || fallback;
+    } catch (err) {
+      console.error("Error translation failed:", err);
+      return fallback;
+    }
   };
 
   const handleChange = (e) => {
@@ -281,7 +341,10 @@ function Register() {
 
       if (event.error === "not-allowed") {
         setVoiceError(text.voicePermission);
-      } else if (event.error !== "no-speech" && event.error !== "aborted") {
+      } else if (
+        event.error !== "no-speech" &&
+        event.error !== "aborted"
+      ) {
         setVoiceError(text.voiceFailed);
       }
     };
@@ -385,14 +448,19 @@ function Register() {
 
       const serverMessage = err.response?.data?.message || "";
 
-      const translatedErrors = {
+      const knownErrors = {
         "Email already registered": text.emailExists,
         "Unable to send OTP or start registration": text.otpFailed,
-        "Name, email, password, and role are required": text.requiredDetails,
+        "Name, email, password, and role are required":
+          text.requiredDetails,
         "Role must be farmer or buyer": text.registrationFailed,
       };
 
-      setError(translatedErrors[serverMessage] || text.otpFailed);
+      const translatedError =
+        knownErrors[serverMessage] ||
+        (await translateBackendError(serverMessage, text.otpFailed));
+
+      setError(translatedError);
     } finally {
       setLoading(false);
     }
@@ -423,6 +491,7 @@ function Register() {
 
       setMessage(text.otpSuccess);
       speakText(text.otpSuccess);
+
       setFormData({
         name: "",
         email: "",
@@ -438,20 +507,29 @@ function Register() {
 
       setTimeout(() => navigate("/login"), 1500);
     } catch (err) {
-      console.error("REGISTRATION OTP VERIFICATION ERROR:", err);
+      console.error(
+        "REGISTRATION OTP VERIFICATION ERROR:",
+        err
+      );
 
       const serverMessage = err.response?.data?.message || "";
 
-      const translatedErrors = {
+      const knownErrors = {
         "Incorrect OTP. Please try again.": text.incorrectOtp,
         "OTP expired. Please register again.": text.expiredOtp,
-        "Too many incorrect attempts. Please register again.": text.tooManyAttempts,
-        "No pending registration found. Please register again.": text.noPending,
+        "Too many incorrect attempts. Please register again.":
+          text.tooManyAttempts,
+        "No pending registration found. Please register again.":
+          text.noPending,
         "Email already registered": text.emailExists,
         "Registration failed": text.registrationFailed,
       };
 
-      setError(translatedErrors[serverMessage] || text.verifyFailed);
+      const translatedError =
+        knownErrors[serverMessage] ||
+        (await translateBackendError(serverMessage, text.verifyFailed));
+
+      setError(translatedError);
     } finally {
       setLoading(false);
     }
@@ -541,7 +619,6 @@ function Register() {
   return (
     <div className="min-h-screen bg-green-50 flex justify-center items-center p-6">
       <div className="bg-white shadow-xl rounded-2xl p-8 md:p-10 w-full max-w-lg">
-
         <div className="flex justify-end mb-5">
           <select
             value={language}
@@ -551,7 +628,7 @@ function Register() {
               setPendingConfirmation(null);
             }}
             className="border rounded-lg p-2"
-            aria-label="Choose language"
+            aria-label={text.chooseLanguage}
           >
             <option value="en">English</option>
             <option value="hi">हिन्दी (Hindi)</option>
@@ -596,7 +673,6 @@ function Register() {
 
         {!otpSent && !showSummary ? (
           <form onSubmit={handleRegister} className="mt-8 space-y-4">
-
             {renderVoiceField("name", text.name)}
 
             {renderVoiceField("email", text.email, false, "email")}
@@ -623,7 +699,7 @@ function Register() {
 
             <select
               name="role"
-              aria-label="Account type"
+              aria-label={text.accountType}
               value={formData.role}
               onChange={handleChange}
               disabled={loading}
@@ -643,7 +719,6 @@ function Register() {
           </form>
         ) : showSummary && !otpSent ? (
           <div className="mt-8 space-y-4">
-
             <div className="bg-green-50 rounded-lg p-4 space-y-3">
               {[
                 [text.name, formData.name],
@@ -651,10 +726,16 @@ function Register() {
                 [text.phone, formData.phone],
                 [text.city, formData.city],
                 [text.address, formData.address],
-                [text.role, formData.role === "Farmer" ? text.farmer : text.buyer],
+                [
+                  text.role,
+                  formData.role === "Farmer" ? text.farmer : text.buyer,
+                ],
                 [text.password, text.passwordHidden],
               ].map(([label, value]) => (
-                <div key={label} className="border-b border-green-100 pb-2">
+                <div
+                  key={label}
+                  className="border-b border-green-100 pb-2"
+                >
                   <p className="text-sm text-gray-500">{label}</p>
                   <p className="font-medium text-gray-800 break-words">
                     {value}
@@ -686,7 +767,6 @@ function Register() {
           </div>
         ) : (
           <form onSubmit={handleVerifyOtp} className="mt-8 space-y-4">
-
             <p className="text-sm text-gray-600">
               {text.otpPrompt}{" "}
               <strong>{formData.email}</strong>

@@ -3,9 +3,11 @@ import { useEffect, useState, useCallback } from "react";
 import Sidebar from "../components/Sidebar";
 import api from "../services/api";
 import { useLanguage } from "../i18n/LanguageContext";
+import { translateText } from "../services/translationService";
 
 function Weather() {
   const [weather, setWeather] = useState(null);
+  const [translatedCondition, setTranslatedCondition] = useState("");
   const [city, setCity] = useState("Bangalore");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -32,7 +34,9 @@ function Weather() {
       cityRequired: "Please enter a city name.",
       temperature: "Temperature",
       currentWeather: "Current Weather",
+      voiceUnsupported: "Your browser does not support voice announcements.",
     },
+
     hi: {
       title: "मौसम की जानकारी",
       subtitle: "अपने शहर के वर्तमान मौसम की जानकारी देखें।",
@@ -52,7 +56,9 @@ function Weather() {
       cityRequired: "कृपया शहर का नाम लिखें।",
       temperature: "तापमान",
       currentWeather: "वर्तमान मौसम",
+      voiceUnsupported: "आपका ब्राउज़र आवाज़ में जानकारी देने का समर्थन नहीं करता।",
     },
+
     kn: {
       title: "ಪ್ರಸ್ತುತ ಹವಾಮಾನ",
       subtitle: "ನಿಮ್ಮ ನಗರದ ಪ್ರಸ್ತುತ ಹವಾಮಾನವನ್ನು ಪರಿಶೀಲಿಸಿ.",
@@ -72,10 +78,17 @@ function Weather() {
       cityRequired: "ದಯವಿಟ್ಟು ನಗರದ ಹೆಸರನ್ನು ನಮೂದಿಸಿ.",
       temperature: "ತಾಪಮಾನ",
       currentWeather: "ಪ್ರಸ್ತುತ ಹವಾಮಾನ",
+      voiceUnsupported: "ನಿಮ್ಮ ಬ್ರೌಸರ್ ಧ್ವನಿ ಪ್ರಕಟಣೆಯನ್ನು ಬೆಂಬಲಿಸುವುದಿಲ್ಲ.",
     },
   };
 
   const t = messages[language] || messages.en;
+
+  const speechLanguage = {
+    en: "en-IN",
+    hi: "hi-IN",
+    kn: "kn-IN",
+  };
 
   const stopSpeaking = () => {
     if ("speechSynthesis" in window) {
@@ -85,7 +98,10 @@ function Weather() {
 
   const speak = useCallback((text) => {
     if (!("speechSynthesis" in window)) {
-      alert("Your browser does not support voice announcements.");
+      alert(
+        messages[language]?.voiceUnsupported ||
+          messages.en.voiceUnsupported
+      );
       return;
     }
 
@@ -93,18 +109,62 @@ function Weather() {
 
     const utterance = new SpeechSynthesisUtterance(text);
 
-    utterance.lang =
-      language === "hi"
-        ? "hi-IN"
-        : language === "kn"
-        ? "kn-IN"
-        : "en-IN";
-
+    utterance.lang = speechLanguage[language] || "en-IN";
     utterance.rate = 0.9;
     utterance.pitch = 1;
 
     window.speechSynthesis.speak(utterance);
   }, [language]);
+
+  // Translate dynamic weather conditions for display and speech.
+  useEffect(() => {
+    let active = true;
+
+    const translateCondition = async () => {
+      if (!weather?.weather) {
+        setTranslatedCondition("");
+        return;
+      }
+
+      if (language === "en") {
+        setTranslatedCondition(weather.weather);
+        return;
+      }
+
+      const result = await translateText(
+        weather.weather,
+        language,
+        "auto"
+      );
+
+      if (active) {
+        setTranslatedCondition(result || weather.weather);
+      }
+    };
+
+    translateCondition();
+
+    return () => {
+      active = false;
+    };
+  }, [weather, language]);
+
+  const speakWeather = async (data) => {
+    if (!data) return;
+
+    const condition =
+      language === "en"
+        ? data.weather
+        : await translateText(data.weather, language, "auto");
+
+    const spokenText =
+      `${data.city}. ${t.conditions} ${condition || data.weather}. ` +
+      `${t.temperature} ${data.temperature} ${t.degrees}. ` +
+      `${t.humiditySpoken} ${data.humidity} ${t.percent}. ` +
+      `${t.windSpoken} ${data.wind_speed} ${t.meters}.`;
+
+    speak(spokenText);
+  };
 
   const getWeather = useCallback(async (cityName = city, shouldSpeak = false) => {
     const trimmedCity = cityName.trim();
@@ -125,11 +185,7 @@ function Weather() {
       setWeather(res.data);
 
       if (shouldSpeak) {
-        const data = res.data;
-
-        const spokenText = `${data.city}. ${t.conditions} ${data.weather}. Temperature is ${data.temperature} ${t.degrees}. ${t.humiditySpoken} ${data.humidity} ${t.percent}. ${t.windSpoken} ${data.wind_speed} ${t.meters}.`;
-
-        speak(spokenText);
+        await speakWeather(res.data);
       }
     } catch (err) {
       console.error("Weather fetch failed:", err);
@@ -137,8 +193,9 @@ function Weather() {
     } finally {
       setLoading(false);
     }
-  }, [city, speak, t]);
+  }, [city, language, speak, t]);
 
+  // Load Bangalore weather when the page opens.
   useEffect(() => {
     getWeather("Bangalore", false);
 
@@ -153,9 +210,7 @@ function Weather() {
       return;
     }
 
-    const spokenText = `${weather.city}. ${t.conditions} ${weather.weather}. Temperature is ${weather.temperature} ${t.degrees}. ${t.humiditySpoken} ${weather.humidity} ${t.percent}. ${t.windSpoken} ${weather.wind_speed} ${t.meters}.`;
-
-    speak(spokenText);
+    speakWeather(weather);
   };
 
   return (
@@ -220,7 +275,10 @@ function Weather() {
 
         {/* Error */}
         {error && (
-          <div className="mb-6 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
+          <div
+            role="alert"
+            className="mb-6 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700"
+          >
             {error}
           </div>
         )}
@@ -240,7 +298,7 @@ function Weather() {
                   </h2>
 
                   <p className="mt-3 text-base capitalize text-green-50 sm:text-lg">
-                    {weather.weather}
+                    {translatedCondition || weather.weather}
                   </p>
                 </div>
 

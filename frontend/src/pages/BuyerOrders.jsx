@@ -2,7 +2,8 @@
 import { useEffect, useState, useCallback } from "react";
 import api from "../services/api";
 import { useNavigate } from "react-router-dom";
-import { useLanguage } from "../i18n/LanguageContext";
+import { useLanguage } from "../context/LanguageContext";
+
 import {
   ArrowLeft,
   RefreshCw,
@@ -85,7 +86,6 @@ const translations = {
     currentStage: "Current stage",
     rejectedFurther: "This order will not proceed further.",
     browseOtherCrops: "Browse Other Crops",
-
     backDashboard: "Back to buyer dashboard",
   },
 
@@ -153,7 +153,6 @@ const translations = {
     currentStage: "वर्तमान चरण",
     rejectedFurther: "यह ऑर्डर आगे नहीं बढ़ेगा।",
     browseOtherCrops: "दूसरी फसलें देखें",
-    
     backDashboard: "खरीदार डैशबोर्ड पर वापस जाएँ",
   },
 
@@ -221,12 +220,10 @@ const translations = {
     currentStage: "ಪ್ರಸ್ತುತ ಹಂತ",
     rejectedFurther: "ಈ ಆರ್ಡರ್ ಮುಂದುವರಿಯುವುದಿಲ್ಲ.",
     browseOtherCrops: "ಬೇರೆ ಬೆಳೆಗಳನ್ನು ನೋಡಿ",
-    
     backDashboard: "ಖರೀದಿದಾರರ ಡ್ಯಾಶ್‌ಬೋರ್ಡ್‌ಗೆ ಹಿಂತಿರುಗಿ",
   },
 };
 
-// Converts Indian phone numbers into the format required by tel: and WhatsApp.
 function getIndianPhoneNumber(phone) {
   const digits = String(phone || "").replace(/\D/g, "");
 
@@ -250,10 +247,15 @@ function BuyerOrders() {
   const { language: appLanguage } = useLanguage();
 
   const language = translations[appLanguage] ? appLanguage : "en";
-  const t = (key) => translations[language][key] || translations.en[key] || key;
+  const t = (key) =>
+    translations[language][key] || translations.en[key] || key;
 
   const locale =
-    language === "hi" ? "hi-IN" : language === "kn" ? "kn-IN" : "en-IN";
+    language === "hi"
+      ? "hi-IN"
+      : language === "kn"
+      ? "kn-IN"
+      : "en-IN";
 
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -278,8 +280,11 @@ function BuyerOrders() {
       }
 
       try {
-        if (manual) setRefreshing(true);
-        else if (orders.length === 0) setLoading(true);
+        if (manual) {
+          setRefreshing(true);
+        } else {
+          setLoading(true);
+        }
 
         setError("");
 
@@ -296,9 +301,9 @@ function BuyerOrders() {
         setOrders(fetchedOrders);
       } catch (err) {
         console.error("Error loading buyer orders:", err);
+
         setError(
-          err.response?.data?.error ||
-            "Unable to load orders. Please try again."
+          err.response?.data?.error || "Unable to load orders. Please try again."
         );
       } finally {
         setLoading(false);
@@ -309,8 +314,8 @@ function BuyerOrders() {
   );
 
   useEffect(() => {
-  loadOrders();
-}, [loadOrders]);
+    loadOrders();
+  }, [loadOrders]);
 
   const normaliseStatus = (status) =>
     String(status || "Pending").trim().toLowerCase();
@@ -335,7 +340,7 @@ function BuyerOrders() {
   const translatePaymentStatus = (status) => {
     const value = String(status || "Pending").trim().toLowerCase();
 
-    if (value === "paid" || value === "completed" || value === "success") {
+    if (["paid", "completed", "success"].includes(value)) {
       return t("paid");
     }
 
@@ -432,7 +437,9 @@ function BuyerOrders() {
               <h1 className="text-2xl md:text-3xl font-bold">
                 {t("myOrders")}
               </h1>
-              <p className="text-green-100 mt-1">{t("trackPurchases")}</p>
+              <p className="text-green-100 mt-1">
+                {t("trackPurchases")}
+              </p>
             </div>
           </div>
 
@@ -454,7 +461,10 @@ function BuyerOrders() {
 
       <div className="max-w-6xl mx-auto p-4 md:p-8">
         <div className="bg-white rounded-2xl shadow-md p-5 mb-8">
-          <p className="text-gray-500 text-sm">{t("loggedInAs")}</p>
+          <p className="text-gray-500 text-sm">
+            {t("loggedInAs")}
+          </p>
+
           <p className="font-bold text-green-700 text-lg break-all">
             {buyerEmail || t("emailUnavailable")}
           </p>
@@ -463,12 +473,14 @@ function BuyerOrders() {
             <span className="bg-green-50 text-green-700 px-3 py-2 rounded-lg">
               {t("totalOrders")}: {orders.length}
             </span>
+
             <span className="bg-yellow-50 text-yellow-700 px-3 py-2 rounded-lg">
               {t("pending")}:{" "}
               {orders.filter(
                 (o) => normaliseStatus(o.status) === "pending"
               ).length}
             </span>
+
             <span className="bg-purple-50 text-purple-700 px-3 py-2 rounded-lg">
               {t("inTransit")}:{" "}
               {orders.filter(
@@ -487,6 +499,7 @@ function BuyerOrders() {
                 ? t("unableToLoad")
                 : error}
             </p>
+
             <button
               onClick={() => loadOrders(true)}
               className="mt-2 font-semibold underline"
@@ -502,6 +515,7 @@ function BuyerOrders() {
               size={40}
               className="mx-auto text-green-600 animate-spin"
             />
+
             <h2 className="text-xl font-bold text-gray-600 mt-4">
               {t("loadingOrders")}
             </h2>
@@ -511,10 +525,14 @@ function BuyerOrders() {
         {!loading && !error && orders.length === 0 && (
           <div className="bg-white rounded-2xl shadow-lg p-12 text-center">
             <Package size={60} className="mx-auto text-gray-400" />
+
             <h2 className="text-3xl font-bold text-gray-500 mt-5">
               {t("noOrders")}
             </h2>
-            <p className="text-gray-400 mt-2">{t("noOrdersDescription")}</p>
+
+            <p className="text-gray-400 mt-2">
+              {t("noOrdersDescription")}
+            </p>
 
             <button
               onClick={() => navigate("/buyer-dashboard")}
@@ -532,10 +550,13 @@ function BuyerOrders() {
               const statusKey = normaliseStatus(status);
               const activeStep = getStepIndex(status);
               const rejected = statusKey === "rejected";
+
               const paymentMethod = order.payment_method || "COD";
               const paymentStatus = order.payment_status || "Pending";
 
-              const farmerPhone = getIndianPhoneNumber(order.farmer_phone);
+              const farmerPhone = getIndianPhoneNumber(
+                order.farmer_phone
+              );
 
               const whatsappMessage =
                 `Hello ${order.farmer_name || "Farmer"}, ` +
@@ -548,6 +569,12 @@ function BuyerOrders() {
                   )}`
                 : "";
 
+              const isPaid = [
+                "paid",
+                "completed",
+                "success",
+              ].includes(String(paymentStatus).toLowerCase());
+
               return (
                 <div
                   key={order.id}
@@ -558,6 +585,7 @@ function BuyerOrders() {
                       <h2 className="text-xl md:text-2xl font-bold text-green-800">
                         🌾 {order.crop_name || t("crop")}
                       </h2>
+
                       <p className="text-gray-500 mt-1">
                         {t("order")} #{order.id}
                       </p>
@@ -573,6 +601,7 @@ function BuyerOrders() {
                       ) : (
                         <Clock size={16} className="inline mr-1" />
                       )}
+
                       {translateStatus(status)}
                     </span>
                   </div>
@@ -583,10 +612,16 @@ function BuyerOrders() {
                         <div className="bg-green-100 p-3 rounded-xl">
                           <User size={23} className="text-green-600" />
                         </div>
+
                         <div className="min-w-0">
-                          <p className="text-gray-500 text-sm">{t("farmer")}</p>
+                          <p className="text-gray-500 text-sm">
+                            {t("farmer")}
+                          </p>
+
                           <p className="font-semibold break-all">
-                            {order.farmer_name || order.farmer_email || t("notAvailable")}
+                            {order.farmer_name ||
+                              order.farmer_email ||
+                              t("notAvailable")}
                           </p>
                         </div>
                       </div>
@@ -595,8 +630,12 @@ function BuyerOrders() {
                         <div className="bg-blue-100 p-3 rounded-xl">
                           <Package size={23} className="text-blue-600" />
                         </div>
+
                         <div>
-                          <p className="text-gray-500 text-sm">{t("quantity")}</p>
+                          <p className="text-gray-500 text-sm">
+                            {t("quantity")}
+                          </p>
+
                           <p className="font-semibold">
                             {order.quantity} {t("kg")}
                           </p>
@@ -607,8 +646,12 @@ function BuyerOrders() {
                         <div className="bg-yellow-100 p-3 rounded-xl">
                           <IndianRupee size={23} className="text-yellow-600" />
                         </div>
+
                         <div>
-                          <p className="text-gray-500 text-sm">{t("totalAmount")}</p>
+                          <p className="text-gray-500 text-sm">
+                            {t("totalAmount")}
+                          </p>
+
                           <p className="text-xl font-bold text-green-700">
                             ₹{Number(order.total_price || 0).toFixed(2)}
                           </p>
@@ -619,8 +662,12 @@ function BuyerOrders() {
                         <div className="bg-purple-100 p-3 rounded-xl">
                           <Calendar size={23} className="text-purple-600" />
                         </div>
+
                         <div>
-                          <p className="text-gray-500 text-sm">{t("orderDate")}</p>
+                          <p className="text-gray-500 text-sm">
+                            {t("orderDate")}
+                          </p>
+
                           <p className="font-semibold">
                             {order.order_date
                               ? new Date(order.order_date).toLocaleString(locale)
@@ -636,10 +683,12 @@ function BuyerOrders() {
                           size={22}
                           className="text-green-700 mt-1 shrink-0"
                         />
+
                         <div>
                           <p className="font-bold text-gray-800">
                             {t("deliveryAddress")}
                           </p>
+
                           <p className="text-gray-600 mt-1 whitespace-pre-wrap">
                             {order.delivery_address || t("addressUnavailable")}
                           </p>
@@ -653,6 +702,7 @@ function BuyerOrders() {
                           <CreditCard size={18} />
                           {t("paymentMethod")}
                         </div>
+
                         <p className="font-bold mt-2">
                           {String(paymentMethod).toUpperCase() === "COD"
                             ? t("cashOnDelivery")
@@ -664,20 +714,18 @@ function BuyerOrders() {
                         <p className="text-gray-500 text-sm">
                           {t("paymentStatus")}
                         </p>
+
                         <p
                           className={`font-bold mt-2 ${
-                            ["paid", "completed", "success"].includes(
-                              String(paymentStatus).toLowerCase()
-                            )
+                            isPaid
                               ? "text-green-700"
                               : "text-yellow-700"
                           }`}
                         >
                           {translatePaymentStatus(paymentStatus)}
                         </p>
-                        {!["paid", "completed", "success"].includes(
-                          String(paymentStatus).toLowerCase()
-                        ) && (
+
+                        {!isPaid && (
                           <p className="text-gray-500 text-sm mt-1">
                             {t("paymentNotConfirmed")}
                           </p>
@@ -685,16 +733,21 @@ function BuyerOrders() {
                       </div>
                     </div>
 
-                    <div className={`mt-6 p-5 rounded-xl ${getStatusStyle(status)}`}>
+                    <div
+                      className={`mt-6 p-5 rounded-xl ${getStatusStyle(status)}`}
+                    >
                       <p className="font-bold text-lg">
                         {rejected
                           ? t("orderRejected")
                           : `${t("orderStatus")}: ${translateStatus(status)}`}
                       </p>
-                      <p className="mt-1">{getStatusMessage(status)}</p>
+
+                      <p className="mt-1">
+                        {getStatusMessage(status)}
+                      </p>
                     </div>
 
-                    {/* CONTACT FARMER */}
+                    {/* Contact Farmer */}
                     <div className="mt-6 rounded-2xl border border-green-200 bg-green-50 p-5">
                       <h3 className="text-lg font-bold text-green-800 flex items-center gap-2">
                         <MessageCircle size={21} />
@@ -702,7 +755,7 @@ function BuyerOrders() {
                       </h3>
 
                       <div className="mt-4 grid sm:grid-cols-3 gap-3">
-                        {/* IN-APP CHAT */}
+                        {/* In-app chat */}
                         <button
                           onClick={() =>
                             navigate(`/buyer-chat/${order.id}`, {
@@ -715,27 +768,31 @@ function BuyerOrders() {
                           className="flex items-center gap-3 rounded-xl bg-green-700 p-4 text-left text-white hover:bg-green-800 transition"
                         >
                           <MessageCircle size={23} />
+
                           <span>
                             <span className="block font-bold">
                               {t("chatInFarmConnect")}
                             </span>
+
                             <span className="block text-xs text-green-100 mt-1">
                               {t("sendMessagesPhotos")}
                             </span>
                           </span>
                         </button>
 
-                        {/* CALL FARMER */}
+                        {/* Call Farmer */}
                         {farmerPhone ? (
                           <a
                             href={`tel:+${farmerPhone}`}
                             className="flex items-center gap-3 rounded-xl bg-white border border-green-200 p-4 text-left hover:bg-green-100 transition"
                           >
                             <Phone size={23} className="text-green-700 shrink-0" />
+
                             <span>
                               <span className="block font-bold text-gray-800">
                                 {t("callFarmer")}
                               </span>
+
                               <span className="block text-xs text-gray-500 mt-1">
                                 {t("urgentDiscussions")}
                               </span>
@@ -744,10 +801,12 @@ function BuyerOrders() {
                         ) : (
                           <div className="flex items-center gap-3 rounded-xl bg-gray-100 border border-gray-200 p-4 text-left opacity-60 cursor-not-allowed">
                             <Phone size={23} className="text-gray-500 shrink-0" />
+
                             <span>
                               <span className="block font-bold text-gray-700">
                                 {t("callFarmer")}
                               </span>
+
                               <span className="block text-xs text-gray-500 mt-1">
                                 {t("phoneUnavailable")}
                               </span>
@@ -755,7 +814,7 @@ function BuyerOrders() {
                           </div>
                         )}
 
-                        {/* WHATSAPP */}
+                        {/* WhatsApp */}
                         {farmerPhone ? (
                           <a
                             href={whatsappLink}
@@ -764,10 +823,12 @@ function BuyerOrders() {
                             className="flex items-center gap-3 rounded-xl bg-white border border-green-200 p-4 text-left hover:bg-green-100 transition"
                           >
                             <MessageCircle size={23} className="text-green-700 shrink-0" />
+
                             <span>
                               <span className="block font-bold text-gray-800">
                                 {t("whatsapp")}
                               </span>
+
                               <span className="block text-xs text-gray-500 mt-1">
                                 {t("urgentDiscussions")}
                               </span>
@@ -776,10 +837,12 @@ function BuyerOrders() {
                         ) : (
                           <div className="flex items-center gap-3 rounded-xl bg-gray-100 border border-gray-200 p-4 text-left opacity-60 cursor-not-allowed">
                             <MessageCircle size={23} className="text-gray-500 shrink-0" />
+
                             <span>
                               <span className="block font-bold text-gray-700">
                                 {t("whatsapp")}
                               </span>
+
                               <span className="block text-xs text-gray-500 mt-1">
                                 {t("phoneUnavailable")}
                               </span>
@@ -789,6 +852,7 @@ function BuyerOrders() {
                       </div>
                     </div>
 
+                    {/* Order Tracking */}
                     {!rejected && (
                       <div className="mt-7">
                         <h3 className="text-lg font-bold text-gray-800 mb-5">
@@ -837,9 +901,11 @@ function BuyerOrders() {
                                   >
                                     {step.label}
                                   </p>
+
                                   <p className="text-sm text-gray-500 mt-1">
                                     {step.description}
                                   </p>
+
                                   {index === activeStep && (
                                     <span className="inline-block mt-2 text-xs font-semibold bg-green-100 text-green-700 px-2 py-1 rounded-full">
                                       {t("currentStage")}
@@ -858,6 +924,7 @@ function BuyerOrders() {
                         <p className="font-semibold text-red-700">
                           {t("rejectedFurther")}
                         </p>
+
                         <button
                           onClick={() => navigate("/buyer-dashboard")}
                           className="mt-3 bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded-lg font-semibold"
@@ -866,8 +933,6 @@ function BuyerOrders() {
                         </button>
                       </div>
                     )}
-
-                    
                   </div>
                 </div>
               );

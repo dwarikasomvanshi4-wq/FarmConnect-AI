@@ -38,7 +38,14 @@ const translations = {
     paymentPending: "Pending",
     explanation: "Completed sales value includes delivered orders. Confirmed payments include only orders marked Paid in the backend. A delivered COD order is not counted as confirmed payment until the farmer confirms receipt of cash.",
     manage: "Manage Orders",
+    paidStatus: "Paid",
+    pendingStatus: "Pending",
+    acceptedStatus: "Accepted",
+    rejectedStatus: "Rejected",
+    shippedStatus: "Shipped",
+    deliveredStatus: "Delivered",
   },
+
   hi: {
     back: "← वापस जाएँ",
     title: "मेरी कमाई",
@@ -72,7 +79,14 @@ const translations = {
     paymentPending: "लंबित",
     explanation: "पूरी हुई बिक्री में डिलीवर किए गए ऑर्डर शामिल हैं। पुष्ट भुगतान में केवल वे ऑर्डर शामिल हैं जिन्हें बैकएंड में Paid चिह्नित किया गया है। डिलीवर किया गया COD ऑर्डर तब तक पुष्ट भुगतान नहीं माना जाता जब तक किसान नकद प्राप्ति की पुष्टि न करे।",
     manage: "ऑर्डर प्रबंधित करें",
+    paidStatus: "भुगतान हो गया",
+    pendingStatus: "लंबित",
+    acceptedStatus: "स्वीकृत",
+    rejectedStatus: "अस्वीकृत",
+    shippedStatus: "भेज दिया गया",
+    deliveredStatus: "डिलीवर हो गया",
   },
+
   kn: {
     back: "← ಹಿಂದಕ್ಕೆ ಹೋಗಿ",
     title: "ನನ್ನ ಆದಾಯ",
@@ -106,6 +120,12 @@ const translations = {
     paymentPending: "ಬಾಕಿ ಇದೆ",
     explanation: "ಪೂರ್ಣಗೊಂಡ ಮಾರಾಟದಲ್ಲಿ ವಿತರಿಸಿದ ಆರ್ಡರ್‌ಗಳು ಸೇರಿವೆ. ದೃಢೀಕೃತ ಪಾವತಿಗಳಲ್ಲಿ ಬ್ಯಾಕೆಂಡ್‌ನಲ್ಲಿ Paid ಎಂದು ಗುರುತಿಸಿದ ಆರ್ಡರ್‌ಗಳು ಮಾತ್ರ ಸೇರಿವೆ. ರೈತರು ನಗದು ಸ್ವೀಕೃತಿಯನ್ನು ದೃಢೀಕರಿಸುವವರೆಗೆ ವಿತರಿಸಿದ COD ಆರ್ಡರ್ ದೃಢೀಕೃತ ಪಾವತಿಯಾಗಿ ಪರಿಗಣಿಸಲಾಗುವುದಿಲ್ಲ.",
     manage: "ಆರ್ಡರ್‌ಗಳನ್ನು ನಿರ್ವಹಿಸಿ",
+    paidStatus: "ಪಾವತಿಸಲಾಗಿದೆ",
+    pendingStatus: "ಬಾಕಿ ಇದೆ",
+    acceptedStatus: "ಸ್ವೀಕರಿಸಲಾಗಿದೆ",
+    rejectedStatus: "ತಿರಸ್ಕರಿಸಲಾಗಿದೆ",
+    shippedStatus: "ರವಾನಿಸಲಾಗಿದೆ",
+    deliveredStatus: "ತಲುಪಿಸಲಾಗಿದೆ",
   },
 };
 
@@ -133,9 +153,13 @@ function Earnings() {
       }
 
       try {
+        setLoading(true);
+        setError("");
+
         const response = await api.get(
           `/farmer-orders/${encodeURIComponent(farmerEmail)}`
         );
+
         setOrders(Array.isArray(response.data) ? response.data : []);
       } catch (err) {
         console.error("Failed to load earnings:", err);
@@ -169,31 +193,38 @@ function Earnings() {
   );
 
   const paidOrders = orders.filter(
-    (order) => (order.payment_status || "").toLowerCase() === "paid"
+    (order) =>
+      (order.payment_status || "").toLowerCase() === "paid"
   );
 
   const pendingPaymentOrders = orders.filter(
-    (order) => (order.payment_status || "Pending").toLowerCase() !== "paid"
+    (order) =>
+      (order.payment_status || "Pending").toLowerCase() !== "paid"
   );
 
   const completedSalesValue = deliveredOrders.reduce(
-    (total, order) => total + Number(order.total_price || 0), 0
+    (total, order) => total + Number(order.total_price || 0),
+    0
   );
 
   const acceptedOrderValue = acceptedOrders.reduce(
-    (total, order) => total + Number(order.total_price || 0), 0
+    (total, order) => total + Number(order.total_price || 0),
+    0
   );
 
   const pendingOrderValue = pendingOrders.reduce(
-    (total, order) => total + Number(order.total_price || 0), 0
+    (total, order) => total + Number(order.total_price || 0),
+    0
   );
 
   const confirmedPaymentsValue = paidOrders.reduce(
-    (total, order) => total + Number(order.total_price || 0), 0
+    (total, order) => total + Number(order.total_price || 0),
+    0
   );
 
   const pendingPaymentValue = pendingPaymentOrders.reduce(
-    (total, order) => total + Number(order.total_price || 0), 0
+    (total, order) => total + Number(order.total_price || 0),
+    0
   );
 
   const money = (value) =>
@@ -202,6 +233,21 @@ function Earnings() {
       currency: "INR",
       maximumFractionDigits: 2,
     }).format(value);
+
+  const translateStatus = (status) => {
+    const value = String(status || "Pending").toLowerCase();
+
+    const statusMap = {
+      paid: t.paidStatus,
+      pending: t.pendingStatus,
+      accepted: t.acceptedStatus,
+      rejected: t.rejectedStatus,
+      shipped: t.shippedStatus,
+      delivered: t.deliveredStatus,
+    };
+
+    return statusMap[value] || status || t.pendingStatus;
+  };
 
   const cardStyle = {
     background: "#fff",
@@ -212,7 +258,22 @@ function Earnings() {
   };
 
   if (loading) {
-    return <div style={{ padding: 32 }}>{t.loading}</div>;
+    return (
+      <div
+        style={{
+          minHeight: "100vh",
+          display: "flex",
+          justifyContent: "center",
+          alignItems: "center",
+          background: "#f4f8f3",
+          padding: 24,
+          color: "#176b42",
+          fontWeight: "bold",
+        }}
+      >
+        {t.loading}
+      </div>
+    );
   }
 
   const cards = [
@@ -304,6 +365,7 @@ function Earnings() {
 
         {error && (
           <div
+            role="alert"
             style={{
               marginTop: 20,
               padding: 16,
@@ -331,17 +393,31 @@ function Earnings() {
                   <p style={{ color: "#718176", marginTop: 0 }}>
                     {card.title}
                   </p>
+
                   <h2 style={{ color: card.color, marginBottom: 8 }}>
                     {card.value}
                   </h2>
-                  <p style={{ color: "#718176", fontSize: 13, marginBottom: 0 }}>
+
+                  <p
+                    style={{
+                      color: "#718176",
+                      fontSize: 13,
+                      marginBottom: 0,
+                    }}
+                  >
                     {card.detail}
                   </p>
                 </div>
               ))}
             </div>
 
-            <div style={{ ...cardStyle, marginTop: 26, overflowX: "auto" }}>
+            <div
+              style={{
+                ...cardStyle,
+                marginTop: 26,
+                overflowX: "auto",
+              }}
+            >
               <h2 style={{ marginTop: 0 }}>{t.history}</h2>
 
               {orders.length === 0 ? (
@@ -357,19 +433,24 @@ function Earnings() {
                 >
                   <thead>
                     <tr style={{ background: "#f4f8f3" }}>
-                      {[t.crop, t.quantity, t.value, t.date, t.status, t.paymentStatus].map(
-                        (heading) => (
-                          <th
-                            key={heading}
-                            style={{
-                              padding: 13,
-                              borderBottom: "1px solid #e1ebe2",
-                            }}
-                          >
-                            {heading}
-                          </th>
-                        )
-                      )}
+                      {[
+                        t.crop,
+                        t.quantity,
+                        t.value,
+                        t.date,
+                        t.status,
+                        t.paymentStatus,
+                      ].map((heading) => (
+                        <th
+                          key={heading}
+                          style={{
+                            padding: 13,
+                            borderBottom: "1px solid #e1ebe2",
+                          }}
+                        >
+                          {heading}
+                        </th>
+                      ))}
                     </tr>
                   </thead>
 
@@ -379,20 +460,33 @@ function Earnings() {
                         <td style={{ padding: 13, borderBottom: "1px solid #edf1ed" }}>
                           {order.crop_name}
                         </td>
+
                         <td style={{ padding: 13, borderBottom: "1px solid #edf1ed" }}>
                           {order.quantity}
                         </td>
+
                         <td style={{ padding: 13, borderBottom: "1px solid #edf1ed" }}>
                           {money(Number(order.total_price || 0))}
                         </td>
+
                         <td style={{ padding: 13, borderBottom: "1px solid #edf1ed" }}>
-                          {order.order_date}
+                          {order.order_date
+                            ? new Date(order.order_date).toLocaleDateString(
+                                lang === "hi"
+                                  ? "hi-IN"
+                                  : lang === "kn"
+                                  ? "kn-IN"
+                                  : "en-IN"
+                              )
+                            : "-"}
                         </td>
+
                         <td style={{ padding: 13, borderBottom: "1px solid #edf1ed" }}>
-                          {order.status}
+                          {translateStatus(order.status)}
                         </td>
+
                         <td style={{ padding: 13, borderBottom: "1px solid #edf1ed" }}>
-                          {order.payment_status || t.paymentPending}
+                          {translateStatus(order.payment_status || "Pending")}
                         </td>
                       </tr>
                     ))}
@@ -401,7 +495,14 @@ function Earnings() {
               )}
             </div>
 
-            <p style={{ marginTop: 18, color: "#718176", fontSize: 13, lineHeight: 1.6 }}>
+            <p
+              style={{
+                marginTop: 18,
+                color: "#718176",
+                fontSize: 13,
+                lineHeight: 1.6,
+              }}
+            >
               {t.explanation}
             </p>
 

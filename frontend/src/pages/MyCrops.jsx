@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import api from "../services/api";
 import { useLanguage } from "../i18n/LanguageContext";
+import { translateText } from "../services/translationService";
 
 const translations = {
   en: {
@@ -77,12 +78,35 @@ const translations = {
   },
 };
 
+// Cache translations so repeated refreshes do not repeatedly call the API.
+const translationCache = new Map();
+
+const getTranslatedValue = async (value, language) => {
+  if (!value || !String(value).trim() || language === "en") {
+    return value || "";
+  }
+
+  const original = String(value);
+  const cacheKey = `${language}:${original}`;
+
+  if (translationCache.has(cacheKey)) {
+    return translationCache.get(cacheKey);
+  }
+
+  const translated = await translateText(original, language, "auto");
+
+  translationCache.set(cacheKey, translated || original);
+
+  return translated || original;
+};
+
 function MyCrops() {
   const { language } = useLanguage();
   const lang = translations[language] ? language : "en";
   const t = translations[lang];
 
   const [crops, setCrops] = useState([]);
+  const [translatedCrops, setTranslatedCrops] = useState([]);
   const [editingId, setEditingId] = useState(null);
 
   const [editCropName, setEditCropName] = useState("");
@@ -117,9 +141,49 @@ function MyCrops() {
     };
   }, []);
 
+  // Translate crop information whenever crops or app language changes.
+  useEffect(() => {
+    let cancelled = false;
+
+    const translateCrops = async () => {
+      if (lang === "en") {
+        setTranslatedCrops(crops);
+        return;
+      }
+
+      const results = await Promise.all(
+        crops.map(async (crop) => {
+          const [cropName, category, description] = await Promise.all([
+            getTranslatedValue(crop.crop_name, lang),
+            getTranslatedValue(crop.category, lang),
+            getTranslatedValue(crop.description, lang),
+          ]);
+
+          return {
+            ...crop,
+            displayCropName: cropName,
+            displayCategory: category,
+            displayDescription: description,
+          };
+        })
+      );
+
+      if (!cancelled) {
+        setTranslatedCrops(results);
+      }
+    };
+
+    translateCrops();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [crops, lang]);
+
   const loadCrops = async () => {
     try {
       const res = await api.get("/crops");
+
       const email =
         sessionStorage.getItem("userEmail") ||
         sessionStorage.getItem("email");
@@ -138,7 +202,9 @@ function MyCrops() {
 
   const startEdit = (crop) => {
     setEditingId(crop.id);
-    setEditCropName(crop.crop_name);
+
+    // Use original database values when editing.
+    setEditCropName(crop.crop_name || "");
     setEditCategory(crop.category || "");
     setEditQuantity(crop.quantity || "");
     setEditPrice(crop.price || "");
@@ -189,114 +255,119 @@ function MyCrops() {
         {t.listedCrops}
       </h2>
 
-      {crops.length === 0 ? (
+      {translatedCrops.length === 0 ? (
         <div className="rounded-xl bg-white p-6 text-gray-600 shadow">
           {t.noCrops}
         </div>
       ) : (
         <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-          {crops.map((crop) => (
-            <div
-              key={crop.id}
-              className="rounded-2xl bg-white p-6 shadow-lg"
-            >
-              {editingId === crop.id ? (
-                <>
-                  <input
-                    placeholder={t.cropName}
-                    value={editCropName}
-                    onChange={(e) => setEditCropName(e.target.value)}
-                    className="mb-2 w-full rounded border p-2"
-                  />
+          {translatedCrops.map((crop) => {
+            const originalCrop =
+              crops.find((item) => item.id === crop.id) || crop;
 
-                  <input
-                    placeholder={t.category}
-                    value={editCategory}
-                    onChange={(e) => setEditCategory(e.target.value)}
-                    className="mb-2 w-full rounded border p-2"
-                  />
+            return (
+              <div
+                key={crop.id}
+                className="rounded-2xl bg-white p-6 shadow-lg"
+              >
+                {editingId === crop.id ? (
+                  <>
+                    <input
+                      placeholder={t.cropName}
+                      value={editCropName}
+                      onChange={(e) => setEditCropName(e.target.value)}
+                      className="mb-2 w-full rounded border p-2"
+                    />
 
-                  <input
-                    type="number"
-                    placeholder={t.quantity}
-                    value={editQuantity}
-                    onChange={(e) => setEditQuantity(e.target.value)}
-                    className="mb-2 w-full rounded border p-2"
-                  />
+                    <input
+                      placeholder={t.category}
+                      value={editCategory}
+                      onChange={(e) => setEditCategory(e.target.value)}
+                      className="mb-2 w-full rounded border p-2"
+                    />
 
-                  <input
-                    type="number"
-                    placeholder={t.price}
-                    value={editPrice}
-                    onChange={(e) => setEditPrice(e.target.value)}
-                    className="mb-2 w-full rounded border p-2"
-                  />
+                    <input
+                      type="number"
+                      placeholder={t.quantity}
+                      value={editQuantity}
+                      onChange={(e) => setEditQuantity(e.target.value)}
+                      className="mb-2 w-full rounded border p-2"
+                    />
 
-                  <textarea
-                    placeholder={t.description}
-                    value={editDescription}
-                    onChange={(e) => setEditDescription(e.target.value)}
-                    className="mb-3 w-full rounded border p-2"
-                  />
+                    <input
+                      type="number"
+                      placeholder={t.price}
+                      value={editPrice}
+                      onChange={(e) => setEditPrice(e.target.value)}
+                      className="mb-2 w-full rounded border p-2"
+                    />
 
-                  <div className="flex gap-3">
-                    <button
-                      onClick={updateCrop}
-                      className="rounded-lg bg-green-600 px-4 py-2 text-white hover:bg-green-700"
-                    >
-                      {t.save}
-                    </button>
+                    <textarea
+                      placeholder={t.description}
+                      value={editDescription}
+                      onChange={(e) => setEditDescription(e.target.value)}
+                      className="mb-3 w-full rounded border p-2"
+                    />
 
-                    <button
-                      onClick={() => setEditingId(null)}
-                      className="rounded-lg bg-gray-500 px-4 py-2 text-white hover:bg-gray-600"
-                    >
-                      {t.cancel}
-                    </button>
-                  </div>
-                </>
-              ) : (
-                <>
-                  <h3 className="text-2xl font-bold text-green-700">
-                    {crop.crop_name || t.cropFallback}
-                  </h3>
+                    <div className="flex gap-3">
+                      <button
+                        onClick={updateCrop}
+                        className="rounded-lg bg-green-600 px-4 py-2 text-white hover:bg-green-700"
+                      >
+                        {t.save}
+                      </button>
 
-                  <p className="mt-3">
-                    <strong>{t.category}:</strong>{" "}
-                    {crop.category || t.notAdded}
-                  </p>
+                      <button
+                        onClick={() => setEditingId(null)}
+                        className="rounded-lg bg-gray-500 px-4 py-2 text-white hover:bg-gray-600"
+                      >
+                        {t.cancel}
+                      </button>
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    <h3 className="text-2xl font-bold text-green-700">
+                      {crop.displayCropName || crop.crop_name || t.cropFallback}
+                    </h3>
 
-                  <p>
-                    <strong>{t.quantity}:</strong> {crop.quantity || 0} Kg
-                  </p>
+                    <p className="mt-3">
+                      <strong>{t.category}:</strong>{" "}
+                      {crop.displayCategory || crop.category || t.notAdded}
+                    </p>
 
-                  <p>
-                    <strong>{t.price}:</strong> ₹{crop.price}/Kg
-                  </p>
+                    <p>
+                      <strong>{t.quantity}:</strong> {crop.quantity || 0} Kg
+                    </p>
 
-                  <p className="mt-2 text-gray-600">
-                    {crop.description}
-                  </p>
+                    <p>
+                      <strong>{t.price}:</strong> ₹{crop.price}/Kg
+                    </p>
 
-                  <div className="mt-5 flex gap-3">
-                    <button
-                      onClick={() => startEdit(crop)}
-                      className="rounded-lg bg-blue-500 px-4 py-2 text-white hover:bg-blue-600"
-                    >
-                      {t.edit}
-                    </button>
+                    <p className="mt-2 text-gray-600">
+                      {crop.displayDescription || crop.description || ""}
+                    </p>
 
-                    <button
-                      onClick={() => deleteCrop(crop.id)}
-                      className="rounded-lg bg-red-500 px-4 py-2 text-white hover:bg-red-600"
-                    >
-                      {t.delete}
-                    </button>
-                  </div>
-                </>
-              )}
-            </div>
-          ))}
+                    <div className="mt-5 flex gap-3">
+                      <button
+                        onClick={() => startEdit(originalCrop)}
+                        className="rounded-lg bg-blue-500 px-4 py-2 text-white hover:bg-blue-600"
+                      >
+                        {t.edit}
+                      </button>
+
+                      <button
+                        onClick={() => deleteCrop(crop.id)}
+                        className="rounded-lg bg-red-500 px-4 py-2 text-white hover:bg-red-600"
+                      >
+                        {t.delete}
+                      </button>
+                    </div>
+                  </>
+                )}
+              </div>
+            );
+          })}
         </div>
       )}
     </div>

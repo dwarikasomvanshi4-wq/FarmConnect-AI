@@ -1,5 +1,5 @@
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import {
   LayoutDashboard,
   Sprout,
@@ -16,10 +16,60 @@ import {
 } from "lucide-react";
 
 import { useNavigate } from "react-router-dom";
+import { useLanguage } from "../i18n/LanguageContext";
 
 function Sidebar() {
   const navigate = useNavigate();
   const [isOpen, setIsOpen] = useState(false);
+
+  const { language, translate } = useLanguage();
+
+  const [translatedLabels, setTranslatedLabels] = useState({});
+
+  const labels = [
+    "Smart Agriculture Platform",
+    "Dashboard",
+    "My Crops",
+    "Add Crop",
+    "Orders",
+    "Earnings",
+    "Weather",
+    "Voice Assistant",
+    "Profile",
+    "Help & Support",
+    "Logout",
+    "Open menu",
+    "Close menu",
+  ];
+
+  useEffect(() => {
+    let cancelled = false;
+
+    if (language === "en") {
+      setTranslatedLabels({});
+      return () => {
+        cancelled = true;
+      };
+    }
+
+    Promise.all(
+      labels.map(async (label) => [
+        label,
+        await translate(label),
+      ])
+    ).then((entries) => {
+      if (!cancelled) {
+        setTranslatedLabels(Object.fromEntries(entries));
+      }
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [language]);
+
+  const displayLabel = (label) =>
+    translatedLabels[label] || label;
 
   const logout = () => {
     localStorage.clear();
@@ -37,7 +87,9 @@ function Sidebar() {
       <button
         onClick={() => setIsOpen(!isOpen)}
         className="fixed left-4 top-4 z-[60] rounded-xl bg-green-800 p-3 text-white shadow-lg lg:hidden"
-        aria-label={isOpen ? "Close menu" : "Open menu"}
+        aria-label={displayLabel(
+          isOpen ? "Close menu" : "Open menu"
+        )}
       >
         {isOpen ? <X size={24} /> : <Menu size={24} />}
       </button>
@@ -62,7 +114,7 @@ function Sidebar() {
             🌾 FarmConnect AI
           </h1>
           <p className="mt-2 text-sm text-green-200">
-            Smart Agriculture Platform
+            {displayLabel("Smart Agriculture Platform")}
           </p>
         </div>
 
@@ -73,7 +125,7 @@ function Sidebar() {
             className="flex w-full items-center gap-4 rounded-xl p-4 transition hover:bg-green-700"
           >
             <LayoutDashboard size={22} />
-            Dashboard
+            {displayLabel("Dashboard")}
           </button>
 
           <button
@@ -81,7 +133,7 @@ function Sidebar() {
             className="flex w-full items-center gap-4 rounded-xl p-4 transition hover:bg-green-700"
           >
             <Sprout size={22} />
-            My Crops
+            {displayLabel("My Crops")}
           </button>
 
           <button
@@ -89,7 +141,7 @@ function Sidebar() {
             className="flex w-full items-center gap-4 rounded-xl p-4 transition hover:bg-green-700"
           >
             <PlusCircle size={22} />
-            Add Crop
+            {displayLabel("Add Crop")}
           </button>
 
           <button
@@ -97,7 +149,7 @@ function Sidebar() {
             className="flex w-full items-center gap-4 rounded-xl p-4 transition hover:bg-green-700"
           >
             <ShoppingCart size={22} />
-            Orders
+            {displayLabel("Orders")}
           </button>
 
           <button
@@ -105,7 +157,7 @@ function Sidebar() {
             className="flex w-full items-center gap-4 rounded-xl p-4 transition hover:bg-green-700"
           >
             <IndianRupee size={22} />
-            Earnings
+            {displayLabel("Earnings")}
           </button>
 
           <button
@@ -113,7 +165,7 @@ function Sidebar() {
             className="flex w-full items-center gap-4 rounded-xl p-4 transition hover:bg-green-700"
           >
             <CloudSun size={22} />
-            Weather
+            {displayLabel("Weather")}
           </button>
 
           <button
@@ -121,7 +173,7 @@ function Sidebar() {
             className="flex w-full items-center gap-4 rounded-xl p-4 transition hover:bg-green-700"
           >
             <Mic size={22} />
-            Voice Assistant
+            {displayLabel("Voice Assistant")}
           </button>
 
           <button
@@ -129,16 +181,17 @@ function Sidebar() {
             className="flex w-full items-center gap-4 rounded-xl p-4 transition hover:bg-green-700"
           >
             <User size={22} />
-            Profile
+            {displayLabel("Profile")}
+          </button>
+
+          <button
+            onClick={() => goTo("/help-support")}
+            className="flex w-full items-center gap-4 rounded-xl p-4 transition hover:bg-green-700"
+          >
+            <CircleHelp size={22} />
+            {displayLabel("Help & Support")}
           </button>
         </nav>
-        <button
-  onClick={() => goTo("/help-support")}
-  className="flex w-full items-center gap-4 rounded-xl p-4 transition hover:bg-green-700"
->
-  <CircleHelp size={22} />
-  Help & Support
-</button>
 
         {/* Logout */}
         <div className="border-t border-green-700 p-4">
@@ -147,7 +200,7 @@ function Sidebar() {
             className="flex w-full items-center justify-center gap-3 rounded-xl bg-red-500 py-3 font-semibold transition hover:bg-red-600"
           >
             <LogOut size={20} />
-            Logout
+            {displayLabel("Logout")}
           </button>
         </div>
       </aside>

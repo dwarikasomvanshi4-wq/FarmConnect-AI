@@ -120,7 +120,16 @@ const translations = {
     totalSales: "Total Sales",
     totalStock: "Total Available Stock",
     weatherRetry: "Retry weather",
-    refreshSuccess: "Dashboard refreshed."
+    refreshSuccess: "Dashboard refreshed",
+analyticsLoading: "Loading Sales Analytics...",
+    analyticsLoadError: "Unable to load Sales Analytics.",
+    mySupportRequests: "My Support Requests",
+    supportRequestsDescription: "Track your support requests and check their latest status.",
+    viewMyRequests: "View My Requests",
+    enablingNotifications: "Enabling...",
+    notificationsEnabled: "Notifications Enabled",
+    enableNotifications: "Enable Notifications",
+    notificationEnableError: "Unable to enable notifications. Please try again.",
   },
 
   "hi-IN": {
@@ -228,7 +237,16 @@ const translations = {
     downloadDescription: "चुनी गई अवधि के डिलीवर किए गए ऑर्डर डाउनलोड करें।",
     totalSales: "कुल बिक्री",
     totalStock: "कुल उपलब्ध स्टॉक",
-    weatherRetry: "मौसम फिर से लोड करें"
+    weatherRetry: "मौसम फिर से लोड करें",
+    analyticsLoading: "बिक्री विश्लेषण लोड हो रहा है...",
+analyticsLoadError: "बिक्री विश्लेषण लोड नहीं हो पाया।",
+mySupportRequests: "मेरे सहायता अनुरोध",
+supportRequestsDescription: "अपने सहायता अनुरोधों और उनकी नवीनतम स्थिति देखें।",
+viewMyRequests: "मेरे अनुरोध देखें",
+enablingNotifications: "सक्षम किया जा रहा है...",
+notificationsEnabled: "सूचनाएँ सक्षम हैं",
+enableNotifications: "सूचनाएँ सक्षम करें",
+notificationEnableError: "सूचनाएँ सक्षम नहीं हो पाईं। कृपया फिर से प्रयास करें।",
   },
 
   "kn-IN": {
@@ -336,7 +354,16 @@ const translations = {
     downloadDescription: "ಆಯ್ಕೆ ಮಾಡಿದ ಅವಧಿಯ ವಿತರಿಸಲಾದ ಆರ್ಡರ್‌ಗಳನ್ನು ಡೌನ್‌ಲೋಡ್ ಮಾಡಿ.",
     totalSales: "ಒಟ್ಟು ಮಾರಾಟ",
     totalStock: "ಒಟ್ಟು ಲಭ್ಯವಿರುವ ಸ್ಟಾಕ್",
-    weatherRetry: "ಹವಾಮಾನ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ"
+    weatherRetry: "ಹವಾಮಾನ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ",
+    analyticsLoading: "बिक्री विश्लेषण लोड हो रहा है...",
+analyticsLoadError: "बिक्री विश्लेषण लोड नहीं हो पाया।",
+mySupportRequests: "मेरे सहायता अनुरोध",
+supportRequestsDescription: "अपने सहायता अनुरोधों और उनकी नवीनतम स्थिति देखें।",
+viewMyRequests: "मेरे अनुरोध देखें",
+enablingNotifications: "सक्षम किया जा रहा है...",
+notificationsEnabled: "सूचनाएँ सक्षम हैं",
+enableNotifications: "सूचनाएँ सक्षम करें",
+notificationEnableError: "सूचनाएँ सक्षम नहीं हो पाईं। कृपया फिर से प्रयास करें।",
   }
 };
 
@@ -387,7 +414,11 @@ const responses = {
 
 function FarmerDashboard() {
   const navigate = useNavigate();
-  const { language: appLanguage, setLanguage: setAppLanguage } = useLanguage();
+  const {
+  language: appLanguage,
+  setLanguage: setAppLanguage,
+  translate
+} = useLanguage();
 
   const recognitionRef = useRef(null);
   const mountedRef = useRef(true);
@@ -403,6 +434,7 @@ function FarmerDashboard() {
 
   const [dashboardCrops, setDashboardCrops] = useState([]);
   const [dashboardOrders, setDashboardOrders] = useState([]);
+  const [translatedDynamicText, setTranslatedDynamicText] = useState({});
   const [dashboardLoading, setDashboardLoading] = useState(true);
   const [dashboardError, setDashboardError] = useState("");
 
@@ -533,7 +565,7 @@ const [analyticsError, setAnalyticsError] = useState("");
   } catch (analyticsErr) {
     console.error("Sales analytics loading failed:", analyticsErr);
     setSalesAnalytics(null);
-    setAnalyticsError("Unable to load sales analytics.");
+    setAnalyticsError(ui.analyticsLoadError);
   } finally {
     setAnalyticsLoading(false);
   }
@@ -910,8 +942,11 @@ const filteredDeliveredOrders = useMemo(() => {
       .replace(/\s+/g, " ")
       .trim();
 
-  const handleVoiceCommand = (command) => {
-    const text = normalizeText(command);
+  const handleVoiceCommand = async (command) => {
+    const translatedCommand =
+  appLanguage === "en" ? command : await translate(command);
+
+const text = normalizeText(translatedCommand);
     setVoiceText(`${ui.recognizedAs} "${command}"`);
 
     const stockDetails = dashboardCrops
@@ -937,7 +972,7 @@ const filteredDeliveredOrders = useMemo(() => {
         ? "ಯಾವುದೇ ಬೆಳೆಯಲ್ಲಿ ಕಡಿಮೆ ಸ್ಟಾಕ್ ಇಲ್ಲ."
         : "None of your crops have low stock."
       : `Your low stock crops are: ${lowStockCrops.map(
-          (crop) => `${crop.crop_name}, ${crop.quantity} kilograms`
+          (crop) => `${displayDynamicText(crop.crop_name)}, ${crop.quantity} kilograms`
         ).join(", ")}.`;
 
     const commands = [
@@ -1230,6 +1265,49 @@ const filteredDeliveredOrders = useMemo(() => {
         return "bg-amber-100 text-amber-800";
     }
   };
+  useEffect(() => {
+  let cancelled = false;
+
+  const dynamicTexts = [
+    ...dashboardCrops.flatMap((crop) => [
+      crop.crop_name,
+      crop.category,
+    ]),
+    ...dashboardOrders.flatMap((order) => [
+      order.crop_name,
+      order.status,
+      order.payment_status,
+    ]),
+  ].filter((value) => typeof value === "string" && value.trim());
+
+  const uniqueTexts = [...new Set(dynamicTexts)];
+
+  if (appLanguage === "en") {
+    setTranslatedDynamicText({});
+    return () => {
+      cancelled = true;
+    };
+  }
+
+  Promise.all(
+    uniqueTexts.map(async (value) => [
+      value,
+      await translate(value),
+    ])
+  ).then((entries) => {
+    if (!cancelled) {
+      setTranslatedDynamicText(Object.fromEntries(entries));
+    }
+  });
+
+  return () => {
+    cancelled = true;
+  };
+}, [appLanguage, dashboardCrops, dashboardOrders]);
+const displayDynamicText = (value) => {
+  if (!value) return value;
+  return translatedDynamicText[value] || value;
+};
 
   return (
     <div className="min-h-screen bg-[#f4f7f0]">
@@ -1531,11 +1609,13 @@ const filteredDeliveredOrders = useMemo(() => {
                       className="flex items-center justify-between gap-4 rounded-xl border border-amber-100 bg-amber-50/70 p-4"
                     >
                       <div>
-                        <p className="font-bold text-gray-800">{crop.crop_name}</p>
-                        <p className="mt-1 text-sm text-gray-500">
-                          {crop.category || ui.crop}
-                        </p>
-                      </div>
+  <p className="font-bold text-gray-800">
+    {displayDynamicText(crop.crop_name)}
+  </p>
+  <p className="mt-1 text-sm text-gray-500">
+    {displayDynamicText(crop.category) || ui.crop}
+  </p>
+</div>
                       <div className="text-right">
                         <p className="font-bold text-amber-800">
                           {Number(crop.quantity || 0)} kg
@@ -1582,7 +1662,7 @@ const filteredDeliveredOrders = useMemo(() => {
                       <div className="flex flex-wrap items-start justify-between gap-3">
                         <div>
                           <p className="font-bold text-gray-900">
-                            {order.crop_name || ui.cropOrder}
+                            {displayDynamicText(order.crop_name) || ui.cropOrder}
                           </p>
                           <p className="mt-1 text-sm text-gray-500">
                             {ui.quantity}: {order.quantity ?? "—"} kg
@@ -1592,7 +1672,7 @@ const filteredDeliveredOrders = useMemo(() => {
                           </p>
                         </div>
                         <span className={`rounded-full px-3 py-1 text-xs font-bold ${statusColor(order.status)}`}>
-                          {order.status || ui.pending}
+                          {displayDynamicText(order.status) || ui.pending}
                         </span>
                       </div>
 
@@ -1603,7 +1683,7 @@ const filteredDeliveredOrders = useMemo(() => {
                             ? "text-emerald-700"
                             : "text-amber-700"
                         }`}>
-                          {order.payment_status || ui.pending}
+                          {displayDynamicText(order.payment_status) || ui.pending}
                         </span>
                       </div>
                     </div>
@@ -1637,7 +1717,7 @@ const filteredDeliveredOrders = useMemo(() => {
             </div>
                         {analyticsLoading && (
               <div className="mt-5 rounded-xl bg-blue-50 p-5 text-center text-blue-700">
-                {ui.loading} Sales Analytics...
+                {ui.analyticsLoading}
               </div>
             )}
 
@@ -1647,7 +1727,7 @@ const filteredDeliveredOrders = useMemo(() => {
     className="mt-5 rounded-xl border border-red-200 bg-red-50 p-5 text-red-700"
   >
     <p className="font-semibold">
-      Unable to load Sales Analytics
+      {ui.analyticsLoadError}
     </p>
 
     <p className="mt-1 text-sm">{analyticsError}</p>
@@ -1657,7 +1737,7 @@ const filteredDeliveredOrders = useMemo(() => {
       onClick={loadSalesAnalytics}
       className="mt-3 rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-red-700"
     >
-      Retry
+      {ui.retry}
     </button>
   </div>
 )}
@@ -1787,7 +1867,7 @@ const filteredDeliveredOrders = useMemo(() => {
                     <div key={crop.name}>
                       <div className="mb-2 flex items-center justify-between gap-3">
                         <span className="font-semibold text-gray-800">
-                          {index + 1}. {crop.name}
+                          {index + 1}. {displayDynamicText(crop.name)}
                         </span>
                         <span className="text-sm font-semibold text-emerald-700">
                           {crop.quantity} {ui.kgSold}
@@ -2020,11 +2100,11 @@ const filteredDeliveredOrders = useMemo(() => {
 
       <div>
         <h2 className="text-xl font-bold text-gray-900">
-          My Support Requests
+          {ui.mySupportRequests}
         </h2>
 
         <p className="mt-1 text-sm text-gray-500">
-          Track your support requests and check their latest status.
+          {ui.supportRequestsDescription}
         </p>
       </div>
     </div>
@@ -2034,7 +2114,7 @@ const filteredDeliveredOrders = useMemo(() => {
       onClick={() => navigate("/my-support-requests")}
       className="rounded-xl bg-blue-700 px-5 py-3 font-semibold text-white transition hover:bg-blue-800"
     >
-      View My Requests →
+     {ui.viewMyRequests} →
     </button>
   </div>
 </section>

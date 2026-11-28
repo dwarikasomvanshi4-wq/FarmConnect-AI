@@ -40,7 +40,8 @@ const translations = {
     listenInstructions: "Listen to Login Instructions",
     instructions:
       "Welcome to FarmConnect AI. Enter your registered email address and password. You can also speak your email using the microphone button. Confirm the email and select Send Login OTP. Enter the OTP received in your email to log in.",
-  },
+    confirmEmailFirst: "Please confirm your voice-entered email first.",  
+    },
 
   hi: {
     login: "लॉगिन करें",
@@ -78,7 +79,8 @@ const translations = {
     listenInstructions: "लॉगिन निर्देश सुनें",
     instructions:
       "FarmConnect AI में आपका स्वागत है। अपना रजिस्टर्ड ईमेल और पासवर्ड दर्ज करें। आप माइक्रोफ़ोन से अपना ईमेल भी बोल सकते हैं। ईमेल की पुष्टि करें और लॉगिन OTP भेजें चुनें। लॉगिन करने के लिए अपने ईमेल पर प्राप्त OTP दर्ज करें।",
-  },
+    confirmEmailFirst: "कृपया पहले आवाज़ से दर्ज किए गए ईमेल की पुष्टि करें।",
+    },
 
   kn: {
     login: "ಲಾಗಿನ್",
@@ -116,6 +118,7 @@ const translations = {
     listenInstructions: "ಲಾಗಿನ್ ಸೂಚನೆಗಳನ್ನು ಕೇಳಿ",
     instructions:
       "FarmConnect AI ಗೆ ಸ್ವಾಗತ. ನಿಮ್ಮ ನೋಂದಾಯಿತ ಇಮೇಲ್ ಮತ್ತು ಪಾಸ್‌ವರ್ಡ್ ನಮೂದಿಸಿ. ಮೈಕ್ರೋಫೋನ್ ಬಳಸಿ ಇಮೇಲ್ ಹೇಳಬಹುದು. ಇಮೇಲ್ ದೃಢೀಕರಿಸಿ ಮತ್ತು ಲಾಗಿನ್ OTP ಕಳುಹಿಸಿ ಆಯ್ಕೆಮಾಡಿ. ಲಾಗಿನ್ ಮಾಡಲು ನಿಮ್ಮ ಇಮೇಲ್‌ಗೆ ಬಂದ OTP ನಮೂದಿಸಿ.",
+      confirmEmailFirst: "ದಯವಿಟ್ಟು ಮೊದಲು ಧ್ವನಿಯ ಮೂಲಕ ನಮೂದಿಸಿದ ಇಮೇಲ್ ದೃಢೀಕರಿಸಿ.",
   },
 };
 
@@ -258,10 +261,10 @@ const API_URL =
       return;
     }
 
-    if (pendingEmail) {
-      setError("Please confirm your voice-entered email first.");
-      return;
-    }
+     if (pendingEmail) {
+  setError(t.confirmEmailFirst);
+  return;
+}
 
     setLoading(true);
 

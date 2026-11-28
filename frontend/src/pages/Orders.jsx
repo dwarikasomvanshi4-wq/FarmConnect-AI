@@ -16,6 +16,7 @@ import {
 
 import api from "../services/api";
 import { useLanguage } from "../i18n/LanguageContext";
+import { translateText } from "../services/translationService";
 
 const translations = {
   en: {
@@ -61,6 +62,7 @@ const translations = {
     contactBuyer: "Contact Buyer",
     chatWithBuyer: "Chat with Buyer",
     sendMessages: "Send messages and photos",
+    cropFallback: "Crop",
     confirmStatus: (id, status) =>
       `Change order #${id} to "${status}"?`,
     statusUpdated: (id, status) =>
@@ -122,6 +124,7 @@ const translations = {
     contactBuyer: "खरीदार से संपर्क करें",
     chatWithBuyer: "खरीदार से चैट करें",
     sendMessages: "संदेश और फ़ोटो भेजें",
+    cropFallback: "फसल",
     confirmStatus: (id, status) =>
       `क्या आप ऑर्डर #${id} की स्थिति "${status}" करना चाहते हैं?`,
     statusUpdated: (id, status) =>
@@ -183,6 +186,7 @@ const translations = {
     contactBuyer: "ಖರೀದಿದಾರರನ್ನು ಸಂಪರ್ಕಿಸಿ",
     chatWithBuyer: "ಖರೀದಿದಾರರೊಂದಿಗೆ ಚಾಟ್ ಮಾಡಿ",
     sendMessages: "ಸಂದೇಶಗಳು ಮತ್ತು ಫೋಟೋಗಳನ್ನು ಕಳುಹಿಸಿ",
+    cropFallback: "ಬೆಳೆ",
     confirmStatus: (id, status) =>
       `ಆರ್ಡರ್ #${id} ಸ್ಥಿತಿಯನ್ನು "${status}" ಎಂದು ಬದಲಾಯಿಸಬೇಕೇ?`,
     statusUpdated: (id, status) =>
@@ -202,6 +206,25 @@ const translations = {
   },
 };
 
+const translationCache = new Map();
+
+const translateDynamic = async (value, language) => {
+  if (!value || language === "en") return value || "";
+
+  const original = String(value);
+  const key = `${language}:${original}`;
+
+  if (translationCache.has(key)) {
+    return translationCache.get(key);
+  }
+
+  const translated = await translateText(original, language, "auto");
+  const result = translated || original;
+
+  translationCache.set(key, result);
+  return result;
+};
+
 function Orders() {
   const navigate = useNavigate();
   const { language } = useLanguage();
@@ -210,6 +233,7 @@ function Orders() {
   const t = translations[lang];
 
   const [orders, setOrders] = useState([]);
+  const [displayOrders, setDisplayOrders] = useState([]);
   const [loading, setLoading] = useState(true);
   const [updatingOrderId, setUpdatingOrderId] = useState(null);
 
@@ -237,7 +261,7 @@ function Orders() {
       setOrders(Array.isArray(res.data) ? res.data : []);
     } catch (err) {
       console.error("Error loading farmer orders:", err);
-      alert(err.response?.data?.error || t.loadError);
+      alert(t.loadError);
     } finally {
       setLoading(false);
     }
@@ -246,6 +270,50 @@ function Orders() {
   useEffect(() => {
     loadOrders();
   }, [loadOrders]);
+
+  // Translate dynamic order information for display only.
+  useEffect(() => {
+    let cancelled = false;
+
+    const translateOrders = async () => {
+      if (lang === "en") {
+        setDisplayOrders(orders);
+        return;
+      }
+
+      const results = await Promise.all(
+        orders.map(async (order) => {
+          const [cropName, address, paymentMethod] = await Promise.all([
+            translateDynamic(order.crop_name, lang),
+            translateDynamic(order.delivery_address, lang),
+            translateDynamic(
+              String(order.payment_method || "COD").toUpperCase() === "COD"
+                ? t.cashOnDelivery
+                : order.payment_method,
+              lang
+            ),
+          ]);
+
+          return {
+            ...order,
+            displayCropName: cropName,
+            displayAddress: address,
+            displayPaymentMethod: paymentMethod,
+          };
+        })
+      );
+
+      if (!cancelled) {
+        setDisplayOrders(results);
+      }
+    };
+
+    translateOrders();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [orders, lang, t.cashOnDelivery]);
 
   const updateStatus = async (order, newStatus) => {
     if (!farmerEmail) {
@@ -272,7 +340,7 @@ function Orders() {
       alert(t.statusUpdated(order.id, getTranslatedStatus(newStatus)));
     } catch (err) {
       console.error("Update order error:", err);
-      alert(err.response?.data?.error || t.updateError);
+      alert(t.updateError);
       await loadOrders();
     } finally {
       setUpdatingOrderId(null);
@@ -305,7 +373,7 @@ function Orders() {
       alert(t.paymentMarked(order.id));
     } catch (err) {
       console.error("COD payment confirmation error:", err);
-      alert(err.response?.data?.error || t.paymentError);
+      alert(t.paymentError);
       await loadOrders();
     } finally {
       setUpdatingOrderId(null);
@@ -421,7 +489,6 @@ function Orders() {
               <h1 className="text-3xl font-bold md:text-4xl">
                 {t.title}
               </h1>
-
               <p className="mt-2 text-green-100">
                 {t.subtitle}
               </p>
@@ -440,7 +507,6 @@ function Orders() {
 
         <div className="mt-6 rounded-xl bg-white p-5 shadow">
           <p className="text-sm text-gray-500">{t.loggedInAs}</p>
-
           <p className="mt-1 break-all font-semibold text-green-700">
             {farmerEmail || t.notLoggedIn}
           </p>
@@ -453,11 +519,9 @@ function Orders() {
         ) : orders.length === 0 ? (
           <div className="mt-8 rounded-2xl bg-white p-12 text-center shadow">
             <Package size={52} className="mx-auto text-gray-400" />
-
             <h2 className="mt-4 text-2xl font-bold text-gray-700">
               {t.noOrders}
             </h2>
-
             <p className="mt-2 text-gray-500">
               {t.noOrdersDescription}
             </p>
@@ -470,10 +534,7 @@ function Orders() {
                   key={item.label}
                   className="rounded-xl bg-white p-5 shadow"
                 >
-                  <p className="text-sm text-gray-500">
-                    {item.label}
-                  </p>
-
+                  <p className="text-sm text-gray-500">{item.label}</p>
                   <p className={`mt-2 text-3xl font-bold ${item.style}`}>
                     {item.count}
                   </p>
@@ -482,12 +543,17 @@ function Orders() {
             </div>
 
             <div className="mt-8 grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-              {orders.map((order) => {
+              {displayOrders.map((order) => {
                 const status = order.status || "Pending";
                 const normalizedStatus = status.toLowerCase();
                 const actions = getNextAction(status);
                 const isUpdating = updatingOrderId === order.id;
                 const progressStep = getProgressStep(status);
+
+                const isCOD =
+                  String(order.payment_method || "COD")
+                    .trim()
+                    .toUpperCase() === "COD";
 
                 return (
                   <div
@@ -498,9 +564,10 @@ function Orders() {
                       <div className="flex items-start justify-between gap-3">
                         <div>
                           <h2 className="text-xl font-bold text-green-800">
-                            {order.crop_name || "Crop"}
+                            {order.displayCropName ||
+                              order.crop_name ||
+                              t.cropFallback}
                           </h2>
-
                           <p className="mt-1 text-sm text-gray-500">
                             Order #{order.id}
                           </p>
@@ -520,12 +587,8 @@ function Orders() {
                           className="mt-1 shrink-0 text-gray-400"
                           size={19}
                         />
-
                         <div className="min-w-0">
-                          <p className="text-sm text-gray-500">
-                            {t.buyer}
-                          </p>
-
+                          <p className="text-sm text-gray-500">{t.buyer}</p>
                           <p className="break-all font-medium">
                             {order.buyer_email || t.notAvailable}
                           </p>
@@ -537,23 +600,14 @@ function Orders() {
                           className="mt-1 shrink-0 text-gray-400"
                           size={19}
                         />
-
                         <div>
-                          <p className="text-sm text-gray-500">
-                            {t.quantity}
-                          </p>
-
-                          <p className="font-semibold">
-                            {order.quantity} kg
-                          </p>
+                          <p className="text-sm text-gray-500">{t.quantity}</p>
+                          <p className="font-semibold">{order.quantity} kg</p>
                         </div>
                       </div>
 
                       <div>
-                        <p className="text-sm text-gray-500">
-                          {t.totalAmount}
-                        </p>
-
+                        <p className="text-sm text-gray-500">{t.totalAmount}</p>
                         <p className="text-2xl font-bold text-green-700">
                           ₹{Number(order.total_price || 0).toFixed(2)}
                         </p>
@@ -564,14 +618,18 @@ function Orders() {
                           className="mt-1 shrink-0 text-gray-400"
                           size={19}
                         />
-
                         <div>
-                          <p className="text-sm text-gray-500">
-                            {t.orderDate}
-                          </p>
-
+                          <p className="text-sm text-gray-500">{t.orderDate}</p>
                           <p className="font-medium">
-                            {order.order_date || t.dateUnavailable}
+                            {order.order_date
+                              ? new Date(order.order_date).toLocaleDateString(
+                                  lang === "hi"
+                                    ? "hi-IN"
+                                    : lang === "kn"
+                                    ? "kn-IN"
+                                    : "en-IN"
+                                )
+                              : t.dateUnavailable}
                           </p>
                         </div>
                       </div>
@@ -581,14 +639,14 @@ function Orders() {
                           className="mt-1 shrink-0 text-gray-400"
                           size={19}
                         />
-
                         <div className="min-w-0">
                           <p className="text-sm text-gray-500">
                             {t.deliveryAddress}
                           </p>
-
                           <p className="whitespace-pre-wrap break-words font-medium">
-                            {order.delivery_address || t.addressUnavailable}
+                            {order.displayAddress ||
+                              order.delivery_address ||
+                              t.addressUnavailable}
                           </p>
                         </div>
                       </div>
@@ -598,20 +656,14 @@ function Orders() {
                           className="mt-1 shrink-0 text-gray-400"
                           size={19}
                         />
-
                         <div>
-                          <p className="text-sm text-gray-500">
-                            {t.payment}
-                          </p>
-
+                          <p className="text-sm text-gray-500">{t.payment}</p>
                           <p className="font-semibold">
-                            {String(order.payment_method || "COD")
-                              .trim()
-                              .toUpperCase() === "COD"
+                            {isCOD
                               ? t.cashOnDelivery
-                              : order.payment_method}
+                              : order.displayPaymentMethod ||
+                                order.payment_method}
                           </p>
-
                           <p className="text-sm text-gray-600">
                             {t.paymentStatus}:{" "}
                             {getTranslatedStatus(
@@ -621,12 +673,10 @@ function Orders() {
                         </div>
                       </div>
 
-                      {/* CHAT WITH BUYER */}
                       <div className="rounded-xl border border-green-200 bg-green-50 p-4">
                         <p className="mb-3 font-bold text-green-800">
                           {t.contactBuyer}
                         </p>
-
                         <button
                           onClick={() => openBuyerChat(order)}
                           disabled={!order.buyer_email}
@@ -635,7 +685,6 @@ function Orders() {
                           <MessageCircle size={19} />
                           {t.chatWithBuyer}
                         </button>
-
                         <p className="mt-2 text-center text-xs text-green-700">
                           {t.sendMessages}
                         </p>
@@ -646,11 +695,10 @@ function Orders() {
                           <p className="mb-4 text-sm font-semibold text-gray-600">
                             {t.orderProgress}
                           </p>
-
                           <div className="space-y-3">
                             {progressSteps.map((step, index) => {
-                              const stepNumber = index + 1;
-                              const complete = progressStep >= stepNumber;
+                              const complete =
+                                progressStep >= index + 1;
 
                               return (
                                 <div
@@ -665,7 +713,6 @@ function Orders() {
                                   ) : (
                                     <div className="h-5 w-5 shrink-0 rounded-full border-2 border-gray-300" />
                                   )}
-
                                   <span
                                     className={
                                       complete
@@ -696,9 +743,7 @@ function Orders() {
                             {t.deliveredMessage}
                           </div>
 
-                          {String(order.payment_method || "COD")
-                            .trim()
-                            .toUpperCase() === "COD" &&
+                          {isCOD &&
                             String(order.payment_status || "Pending")
                               .trim()
                               .toLowerCase() !== "paid" && (

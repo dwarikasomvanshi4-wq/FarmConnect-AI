@@ -83,7 +83,13 @@ function Landing() {
 
   const speakWelcome = () => {
     if (!("speechSynthesis" in window)) {
-      alert("Your browser does not support voice playback.");
+      alert(
+  language === "hi"
+    ? "आपका ब्राउज़र आवाज़ चलाने का समर्थन नहीं करता।"
+    : language === "kn"
+    ? "ನಿಮ್ಮ ಬ್ರೌಸರ್ ಧ್ವನಿ ಪ್ಲೇಬ್ಯಾಕ್ ಅನ್ನು ಬೆಂಬಲಿಸುವುದಿಲ್ಲ."
+    : "Your browser does not support voice playback."
+);
       return;
     }
 

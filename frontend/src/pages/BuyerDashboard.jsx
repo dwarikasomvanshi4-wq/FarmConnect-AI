@@ -1,3 +1,4 @@
+
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
@@ -20,6 +21,7 @@ import {
 } from "lucide-react";
 import api from "../services/api";
 import { useLanguage } from "../i18n/LanguageContext";
+import { translateText } from "../services/translationService";
 
 function BuyerDashboard() {
   const navigate = useNavigate();
@@ -35,14 +37,16 @@ function BuyerDashboard() {
   const [weather, setWeather] = useState(null);
   const [weatherLoading, setWeatherLoading] = useState(true);
   const [weatherError, setWeatherError] = useState("");
+  const [weatherDescription, setWeatherDescription] = useState("");
 
-  // Nearby crops
   const [nearbyCrops, setNearbyCrops] = useState([]);
   const [nearbyRadius, setNearbyRadius] = useState("25");
   const [nearbyLoading, setNearbyLoading] = useState(false);
   const [nearbyError, setNearbyError] = useState("");
   const [nearbySearched, setNearbySearched] = useState(false);
   const [buyerLocation, setBuyerLocation] = useState(null);
+
+  const [translatedCropNames, setTranslatedCropNames] = useState({});
 
   const [listening, setListening] = useState(false);
   const [voiceText, setVoiceText] = useState("");
@@ -65,15 +69,15 @@ function BuyerDashboard() {
     pincode: "",
     instructions: "",
   });
-const buyerName = sessionStorage.getItem("userName") || "Buyer";
-  
+
+  const buyerName = sessionStorage.getItem("userName") || "Buyer";
 
   const getBuyerEmail = () => {
-  const email = sessionStorage.getItem("userEmail");
-  return email && email !== "null" && email !== "undefined"
-    ? email.trim().toLowerCase()
-    : "";
-};
+    const email = sessionStorage.getItem("userEmail");
+    return email && email !== "null" && email !== "undefined"
+      ? email.trim().toLowerCase()
+      : "";
+  };
 
   const languageCodes = {
     en: "en-IN",
@@ -83,99 +87,532 @@ const buyerName = sessionStorage.getItem("userName") || "Buyer";
 
   const language = languageCodes[appLanguage] || "en-IN";
 
-  const messages = {
-    "en-IN": {
-      listening: "Listening. Please speak now.",
-      help: 'Try "Show available crops", "Find tomatoes", "Buy 5 kg tomatoes", "Show my orders", or "Check weather".',
-      notUnderstood: "Sorry, I did not understand. Please try again or say Help.",
-      noSpeech: "I could not recognize your speech. Please try again.",
-      micDenied: "Please allow microphone access in your browser settings.",
-      voiceUnavailable: "Voice recognition is not supported in this browser. Please use Google Chrome.",
-      searching: "Searching for",
-      showCrops: "Showing all available crops.",
-      noCrop: "I could not find that product. Please try another crop name.",
-      orderSuccess: "Your order has been placed successfully.",
+  // Dashboard and checkout translations.
+  const translations = {
+    en: {
+      listening: "Listening...",
+      help: 'Try: "Help", "Show available crops", "Find tomatoes", "Buy 5 kg tomatoes", "Show my orders", or "Check weather".',
+      assistant: "Assistant",
+      recognized: "Recognized",
+      chooseLanguage: "Choose your language",
+      speakCommand: "Speak Command",
+      voiceAssistant: "Buyer Voice Assistant",
+      voiceDescription: "Talk in English, Hindi, or Kannada.",
+      helpSupport: "Help & Support",
+      welcomeBack: "Welcome Back",
+      myOrders: "My Orders",
+      profile: "Profile",
+      logout: "Logout",
+      directFarmMarket: "DIRECT FARM MARKET",
+      buyFreshCrops: "Buy Fresh Crops Directly From Farmers",
+      discoverCrops: "Discover fresh agricultural products, connect directly with farmers and place your order easily.",
+      availableProducts: "Available Products",
+      freshCrops: "Fresh Crops",
+      trackPurchases: "Track your purchases",
+      weather: "Weather",
+      currentWeather: "Current weather",
+      humidity: "Humidity",
+      wind: "Wind",
+      supportRequests: "My Support Requests",
+      supportDescription: "Track your submitted requests and check their latest status.",
+      viewRequests: "View My Requests",
+      nearbyTitle: "Find Nearby Crops",
+      nearbyDescription: "Discover available crops near your current location.",
+      searchRadius: "Search radius",
+      within: "Within",
+      findingCrops: "Finding Crops...",
+      useLocation: "Use My Location",
+      yourLocation: "Your location",
+      locationUnsupported: "Location is not supported by this browser.",
+      locationDenied: "Location permission was denied. Allow location access in your browser settings.",
+      locationUnavailable: "Your location could not be determined. Please try again.",
+      locationTimeout: "Location request timed out. Please try again.",
+      locationFailed: "Unable to access your location.",
+      nearbyFailed: "Unable to find nearby crops. Please try again.",
+      noNearbyCrops: "No crops with saved locations were found within",
+      tryLargerRadius: "Try a larger radius or check whether farmers have saved their crop locations.",
+      nearbyCrops: "Nearby crops",
+      farmer: "Farmer",
+      localFarmer: "Local Farmer",
+      away: "away",
+      available: "Available",
+      buyDirectly: "Buy Directly",
+      products: "products",
+      searchCrops: "Search crops...",
+      noCrops: "No crops found",
+      tryAnotherCrop: "Try searching for another crop.",
+      showAllCrops: "Show all crops",
+      fresh: "Fresh",
+      copyright: "Connecting farmers and buyers directly.",
+      backMarketplace: "Back to marketplace",
+      selectQuantity: "Select quantity",
+      deliveryAddress: "Delivery address",
+      reviewPayment: "Review & payment",
+      selectQuantityTitle: "Select quantity",
+      selectQuantityDescription: "Choose how many kilograms you want to purchase.",
+      quantityKg: "Quantity in kilograms *",
+      estimatedTotal: "Estimated total",
+      continueAddress: "Continue to Delivery Address",
+      enterAddress: "Enter delivery address",
+      addressDescription: "Provide the address where the farmer should deliver your order.",
+      fullName: "Full name *",
+      enterFullName: "Enter full name",
+      phone: "Phone number *",
+      enterPhone: "Enter phone number",
+      house: "House / Flat number *",
+      housePlaceholder: "House or flat number",
+      street: "Street / Area *",
+      streetPlaceholder: "Street or area",
+      city: "City *",
+      state: "State *",
+      pincode: "PIN code *",
+      pincodePlaceholder: "6-digit PIN code",
+      instructions: "Delivery instructions (optional)",
+      instructionsPlaceholder: "Landmark or instructions for delivery",
+      back: "Back",
+      reviewOrder: "Review Order",
+      reviewTitle: "Review order and total",
+      reviewDescription: "Verify your order, delivery address and payment method before placing it.",
+      orderSummary: "Order summary",
+      crop: "Crop",
+      quantity: "Quantity",
+      pricePerKg: "Price per Kg",
+      total: "Total",
+      editAddress: "Edit address",
+      paymentMethod: "Payment method",
+      cod: "Cash on Delivery (COD)",
+      paymentPending: "Payment status: Pending. Pay when your order is delivered.",
+      placingOrder: "Placing Order...",
+      placeOrder: "Place Order",
+      orderSuccessTitle: "Order placed successfully!",
+      orderSuccessDescription: "Your order has been saved. You can track its progress in My Orders.",
+      orderId: "Order ID",
+      payment: "Payment",
+      paymentStatus: "Payment status",
+      pending: "Pending",
+      deliveryAddressLabel: "Delivery address",
+      continueShopping: "Continue Shopping",
+      trackOrder: "Track Order",
+      secureCheckout: "Secure checkout for",
+      orderPlaced: "Your order has been placed successfully.",
       orderFailed: "I could not place your order. Please check your internet connection and available stock.",
       stockChanged: "The available stock has changed. Please check the updated stock.",
       unavailable: "This product is no longer available.",
       loginAgain: "Please log in again before placing an order.",
+      invalidQuantity: "Please provide a valid quantity in kilograms.",
+      invalidPrice: "The product price is invalid. Please contact the farmer.",
+      stockError: "The available stock could not be verified.",
+      onlyAvailable: "Only",
+      kgAvailable: "kilograms are currently available.",
+      enterNameError: "Please enter your full name.",
+      enterPhoneError: "Please enter your phone number.",
+      enterHouseError: "Please enter your house or flat number.",
+      enterStreetError: "Please enter your street or area.",
+      enterCityError: "Please enter your city.",
+      enterStateError: "Please enter your state.",
+      enterPincodeError: "Please enter your PIN code.",
+      invalidPhone: "Please enter a valid phone number.",
+      invalidPincode: "Please enter a valid 6-digit PIN code.",
+      deliveryInstructions: "Delivery instructions",
+      searching: "Searching for",
+      showCrops: "Showing all available crops.",
+      noCrop: "I could not find that product. Please try another crop name.",
+      notUnderstood: "Sorry, I did not understand. Please try again or say Help.",
+      noSpeech: "I could not recognize your speech. Please try again.",
+      micDenied: "Please allow microphone access in your browser settings.",
+      voiceUnavailable: "Voice recognition is not supported in this browser. Please use Google Chrome.",
+      openingOrders: "Opening your orders.",
+      openingWeather: "Opening weather information.",
+      openingProfile: "Opening your profile.",
+      dashboard: "You are on the buyer dashboard.",
+      weatherFailed: "Unable to load weather.",
+      weatherLocation: "Allow location access to see your local weather.",
+      humidityLabel: "Humidity",
+      windLabel: "Wind",
+    },
+    hi: {
+      listening: "सुन रही हूँ...",
+      help: 'कहें: "मदद", "सभी फसलें दिखाओ", "टमाटर खोजो", "5 किलो टमाटर खरीदो", "मेरे ऑर्डर दिखाओ" या "मौसम बताओ"।',
+      assistant: "सहायक",
+      recognized: "पहचाना गया",
+      chooseLanguage: "अपनी भाषा चुनें",
+      speakCommand: "बोलकर बताएं",
+      voiceAssistant: "खरीदार वॉइस असिस्टेंट",
+      voiceDescription: "अंग्रेज़ी, हिंदी या कन्नड़ में बात करें।",
+      helpSupport: "सहायता और समर्थन",
+      welcomeBack: "वापसी पर स्वागत है",
+      myOrders: "मेरे ऑर्डर",
+      profile: "प्रोफ़ाइल",
+      logout: "लॉग आउट",
+      directFarmMarket: "सीधा किसान बाज़ार",
+      buyFreshCrops: "किसानों से सीधे ताज़ी फसलें खरीदें",
+      discoverCrops: "ताज़े कृषि उत्पाद खोजें, किसानों से सीधे जुड़ें और आसानी से ऑर्डर करें।",
+      availableProducts: "उपलब्ध उत्पाद",
+      freshCrops: "ताज़ी फसलें",
+      trackPurchases: "अपनी खरीदारी ट्रैक करें",
+      weather: "मौसम",
+      currentWeather: "वर्तमान मौसम",
+      humidity: "नमी",
+      wind: "हवा",
+      supportRequests: "मेरे सहायता अनुरोध",
+      supportDescription: "अपने अनुरोधों और उनकी नवीनतम स्थिति को देखें।",
+      viewRequests: "मेरे अनुरोध देखें",
+      nearbyTitle: "आस-पास की फसलें खोजें",
+      nearbyDescription: "अपने वर्तमान स्थान के पास उपलब्ध फसलें खोजें।",
+      searchRadius: "खोज की दूरी",
+      within: "के भीतर",
+      findingCrops: "फसलें खोजी जा रही हैं...",
+      useLocation: "मेरा स्थान उपयोग करें",
+      yourLocation: "आपका स्थान",
+      locationUnsupported: "यह ब्राउज़र स्थान सुविधा का समर्थन नहीं करता।",
+      locationDenied: "स्थान की अनुमति नहीं मिली। कृपया ब्राउज़र सेटिंग्स में स्थान की अनुमति दें।",
+      locationUnavailable: "आपका स्थान नहीं मिल पाया। कृपया फिर से कोशिश करें।",
+      locationTimeout: "स्थान अनुरोध का समय समाप्त हो गया। कृपया फिर से कोशिश करें।",
+      locationFailed: "आपका स्थान प्राप्त नहीं हो सका।",
+      nearbyFailed: "आस-पास की फसलें नहीं मिल सकीं। कृपया फिर से कोशिश करें।",
+      noNearbyCrops: "इस दूरी के भीतर सहेजे गए स्थान वाली कोई फसल नहीं मिली:",
+      tryLargerRadius: "अधिक दूरी चुनें या जाँचें कि किसानों ने अपने फसल स्थान सहेजे हैं या नहीं।",
+      nearbyCrops: "आस-पास की फसलें",
+      farmer: "किसान",
+      localFarmer: "स्थानीय किसान",
+      away: "दूर",
+      available: "उपलब्ध",
+      buyDirectly: "सीधे खरीदें",
+      products: "उत्पाद",
+      searchCrops: "फसलें खोजें...",
+      noCrops: "कोई फसल नहीं मिली",
+      tryAnotherCrop: "किसी दूसरी फसल का नाम खोजें।",
+      showAllCrops: "सभी फसलें दिखाएं",
+      fresh: "ताज़ा",
+      copyright: "किसानों और खरीदारों को सीधे जोड़ना।",
+      backMarketplace: "बाज़ार पर वापस जाएं",
+      selectQuantity: "मात्रा चुनें",
+      deliveryAddress: "डिलीवरी का पता",
+      reviewPayment: "ऑर्डर और भुगतान की समीक्षा",
+      selectQuantityTitle: "मात्रा चुनें",
+      selectQuantityDescription: "चुनें कि आप कितने किलोग्राम खरीदना चाहते हैं।",
+      quantityKg: "किलोग्राम में मात्रा *",
+      estimatedTotal: "अनुमानित कुल कीमत",
+      continueAddress: "डिलीवरी पते पर आगे बढ़ें",
+      enterAddress: "डिलीवरी का पता दर्ज करें",
+      addressDescription: "वह पता दें जहां किसान आपका ऑर्डर पहुंचाएगा।",
+      fullName: "पूरा नाम *",
+      enterFullName: "पूरा नाम दर्ज करें",
+      phone: "फ़ोन नंबर *",
+      enterPhone: "फ़ोन नंबर दर्ज करें",
+      house: "मकान / फ्लैट नंबर *",
+      housePlaceholder: "मकान या फ्लैट नंबर",
+      street: "सड़क / क्षेत्र *",
+      streetPlaceholder: "सड़क या क्षेत्र",
+      city: "शहर *",
+      state: "राज्य *",
+      pincode: "पिन कोड *",
+      pincodePlaceholder: "6 अंकों का पिन कोड",
+      instructions: "डिलीवरी निर्देश (वैकल्पिक)",
+      instructionsPlaceholder: "पहचान का स्थान या डिलीवरी निर्देश",
+      back: "वापस",
+      reviewOrder: "ऑर्डर की समीक्षा करें",
+      reviewTitle: "ऑर्डर और कुल कीमत की समीक्षा",
+      reviewDescription: "ऑर्डर देने से पहले ऑर्डर, पता और भुगतान विधि जाँचें।",
+      orderSummary: "ऑर्डर का विवरण",
+      crop: "फसल",
+      quantity: "मात्रा",
+      pricePerKg: "प्रति किलो कीमत",
+      total: "कुल",
+      editAddress: "पता बदलें",
+      paymentMethod: "भुगतान का तरीका",
+      cod: "डिलीवरी पर नकद भुगतान (COD)",
+      paymentPending: "भुगतान स्थिति: लंबित। ऑर्डर मिलने पर भुगतान करें।",
+      placingOrder: "ऑर्डर दिया जा रहा है...",
+      placeOrder: "ऑर्डर दें",
+      orderSuccessTitle: "ऑर्डर सफलतापूर्वक दे दिया गया!",
+      orderSuccessDescription: "आपका ऑर्डर सहेज लिया गया है। आप इसे मेरे ऑर्डर में ट्रैक कर सकते हैं।",
+      orderId: "ऑर्डर आईडी",
+      payment: "भुगतान",
+      paymentStatus: "भुगतान स्थिति",
+      pending: "लंबित",
+      deliveryAddressLabel: "डिलीवरी का पता",
+      continueShopping: "खरीदारी जारी रखें",
+      trackOrder: "ऑर्डर ट्रैक करें",
+      secureCheckout: "सुरक्षित चेकआउट",
+      orderPlaced: "आपका ऑर्डर सफलतापूर्वक दे दिया गया है।",
+      orderFailed: "ऑर्डर नहीं हो पाया। कृपया इंटरनेट और उपलब्ध स्टॉक जाँचें।",
+      stockChanged: "उपलब्ध स्टॉक बदल गया है। कृपया नया स्टॉक देखें।",
+      unavailable: "यह उत्पाद अब उपलब्ध नहीं है।",
+      loginAgain: "ऑर्डर देने से पहले कृपया दोबारा लॉगिन करें।",
+      invalidQuantity: "कृपया किलोग्राम में सही मात्रा बताएं।",
+      invalidPrice: "उत्पाद की कीमत सही नहीं है। किसान से संपर्क करें।",
+      stockError: "उपलब्ध स्टॉक की पुष्टि नहीं हो पाई।",
+      onlyAvailable: "केवल",
+      kgAvailable: "किलोग्राम अभी उपलब्ध हैं।",
+      enterNameError: "कृपया अपना पूरा नाम दर्ज करें।",
+      enterPhoneError: "कृपया अपना फ़ोन नंबर दर्ज करें।",
+      enterHouseError: "कृपया मकान या फ्लैट नंबर दर्ज करें।",
+      enterStreetError: "कृपया सड़क या क्षेत्र दर्ज करें।",
+      enterCityError: "कृपया अपना शहर दर्ज करें।",
+      enterStateError: "कृपया अपना राज्य दर्ज करें।",
+      enterPincodeError: "कृपया अपना पिन कोड दर्ज करें।",
+      invalidPhone: "कृपया सही फ़ोन नंबर दर्ज करें।",
+      invalidPincode: "कृपया 6 अंकों का सही पिन कोड दर्ज करें।",
+      deliveryInstructions: "डिलीवरी निर्देश",
+      searching: "खोज रही हूँ",
+      showCrops: "सभी उपलब्ध फसलें दिखा रही हूँ।",
+      noCrop: "यह उत्पाद नहीं मिला। कृपया दूसरी फसल का नाम बोलें।",
+      notUnderstood: "माफ़ कीजिए, मैं समझ नहीं पाई। कृपया फिर से बोलें या मदद कहें।",
+      noSpeech: "मैं आपकी आवाज़ पहचान नहीं पाई। कृपया फिर से कोशिश करें।",
+      micDenied: "कृपया ब्राउज़र सेटिंग्स में माइक्रोफ़ोन की अनुमति दें।",
+      voiceUnavailable: "इस ब्राउज़र में वॉइस पहचान उपलब्ध नहीं है। कृपया Google Chrome का उपयोग करें।",
+      openingOrders: "आपके ऑर्डर खोल रही हूँ।",
+      openingWeather: "मौसम की जानकारी खोल रही हूँ।",
+      openingProfile: "आपकी प्रोफ़ाइल खोल रही हूँ।",
+      dashboard: "आप खरीदार डैशबोर्ड पर हैं।",
+      weatherFailed: "मौसम की जानकारी लोड नहीं हो सकी।",
+      weatherLocation: "स्थानीय मौसम देखने के लिए स्थान की अनुमति दें।",
+      humidityLabel: "नमी",
+      windLabel: "हवा",
+    },
+    kn: {
+      listening: "ಕೇಳುತ್ತಿದ್ದೇನೆ...",
+      help: 'ಹೀಗೆ ಹೇಳಿ: "ಸಹಾಯ", "ಎಲ್ಲಾ ಬೆಳೆಗಳನ್ನು ತೋರಿಸು", "ಟೊಮೇಟೊ ಹುಡುಕು", "5 ಕೆಜಿ ಟೊಮೇಟೊ ಖರೀದಿಸು", "ನನ್ನ ಆರ್ಡರ್ ತೋರಿಸು" ಅಥವಾ "ಹವಾಮಾನ ಪರಿಶೀಲಿಸು".',
+      assistant: "ಸಹಾಯಕ",
+      recognized: "ಗುರುತಿಸಲಾಗಿದೆ",
+      chooseLanguage: "ನಿಮ್ಮ ಭಾಷೆಯನ್ನು ಆಯ್ಕೆಮಾಡಿ",
+      speakCommand: "ಮಾತನಾಡಿ",
+      voiceAssistant: "ಖರೀದಿದಾರರ ಧ್ವನಿ ಸಹಾಯಕ",
+      voiceDescription: "ಇಂಗ್ಲಿಷ್, ಹಿಂದಿ ಅಥವಾ ಕನ್ನಡದಲ್ಲಿ ಮಾತನಾಡಿ.",
+      helpSupport: "ಸಹಾಯ ಮತ್ತು ಬೆಂಬಲ",
+      welcomeBack: "ಮತ್ತೆ ಸ್ವಾಗತ",
+      myOrders: "ನನ್ನ ಆರ್ಡರ್‌ಗಳು",
+      profile: "ಪ್ರೊಫೈಲ್",
+      logout: "ಲಾಗ್ ಔಟ್",
+      directFarmMarket: "ನೇರ ರೈತ ಮಾರುಕಟ್ಟೆ",
+      buyFreshCrops: "ರೈತರಿಂದ ನೇರವಾಗಿ ತಾಜಾ ಬೆಳೆಗಳನ್ನು ಖರೀದಿಸಿ",
+      discoverCrops: "ತಾಜಾ ಕೃಷಿ ಉತ್ಪನ್ನಗಳನ್ನು ಹುಡುಕಿ, ರೈತರೊಂದಿಗೆ ನೇರವಾಗಿ ಸಂಪರ್ಕಿಸಿ ಮತ್ತು ಸುಲಭವಾಗಿ ಆರ್ಡರ್ ಮಾಡಿ.",
+      availableProducts: "ಲಭ್ಯವಿರುವ ಉತ್ಪನ್ನಗಳು",
+      freshCrops: "ತಾಜಾ ಬೆಳೆಗಳು",
+      trackPurchases: "ನಿಮ್ಮ ಖರೀದಿಗಳನ್ನು ಟ್ರ್ಯಾಕ್ ಮಾಡಿ",
+      weather: "ಹವಾಮಾನ",
+      currentWeather: "ಪ್ರಸ್ತುತ ಹವಾಮಾನ",
+      humidity: "ತೇವಾಂಶ",
+      wind: "ಗಾಳಿ",
+      supportRequests: "ನನ್ನ ಸಹಾಯ ವಿನಂತಿಗಳು",
+      supportDescription: "ನೀವು ಸಲ್ಲಿಸಿದ ವಿನಂತಿಗಳು ಮತ್ತು ಅವುಗಳ ಇತ್ತೀಚಿನ ಸ್ಥಿತಿಯನ್ನು ಪರಿಶೀಲಿಸಿ.",
+      viewRequests: "ನನ್ನ ವಿನಂತಿಗಳನ್ನು ನೋಡಿ",
+      nearbyTitle: "ಹತ್ತಿರದ ಬೆಳೆಗಳನ್ನು ಹುಡುಕಿ",
+      nearbyDescription: "ನಿಮ್ಮ ಪ್ರಸ್ತುತ ಸ್ಥಳದ ಹತ್ತಿರ ಲಭ್ಯವಿರುವ ಬೆಳೆಗಳನ್ನು ಹುಡುಕಿ.",
+      searchRadius: "ಹುಡುಕಾಟದ ವ್ಯಾಪ್ತಿ",
+      within: "ಒಳಗೆ",
+      findingCrops: "ಬೆಳೆಗಳನ್ನು ಹುಡುಕಲಾಗುತ್ತಿದೆ...",
+      useLocation: "ನನ್ನ ಸ್ಥಳ ಬಳಸಿ",
+      yourLocation: "ನಿಮ್ಮ ಸ್ಥಳ",
+      locationUnsupported: "ಈ ಬ್ರೌಸರ್‌ನಲ್ಲಿ ಸ್ಥಳ ಸೌಲಭ್ಯ ಲಭ್ಯವಿಲ್ಲ.",
+      locationDenied: "ಸ್ಥಳ ಅನುಮತಿಯನ್ನು ನಿರಾಕರಿಸಲಾಗಿದೆ. ಬ್ರೌಸರ್ ಸೆಟ್ಟಿಂಗ್‌ಗಳಲ್ಲಿ ಸ್ಥಳ ಅನುಮತಿ ನೀಡಿ.",
+      locationUnavailable: "ನಿಮ್ಮ ಸ್ಥಳವನ್ನು ಕಂಡುಹಿಡಿಯಲಾಗಲಿಲ್ಲ. ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.",
+      locationTimeout: "ಸ್ಥಳ ವಿನಂತಿಯ ಸಮಯ ಮುಗಿದಿದೆ. ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.",
+      locationFailed: "ನಿಮ್ಮ ಸ್ಥಳವನ್ನು ಪಡೆಯಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ.",
+      nearbyFailed: "ಹತ್ತಿರದ ಬೆಳೆಗಳನ್ನು ಹುಡುಕಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ. ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.",
+      noNearbyCrops: "ಈ ವ್ಯಾಪ್ತಿಯಲ್ಲಿ ಸ್ಥಳವನ್ನು ಉಳಿಸಿರುವ ಬೆಳೆಗಳು ಕಂಡುಬಂದಿಲ್ಲ:",
+      tryLargerRadius: "ಹೆಚ್ಚಿನ ವ್ಯಾಪ್ತಿಯನ್ನು ಆಯ್ಕೆಮಾಡಿ ಅಥವಾ ರೈತರು ತಮ್ಮ ಬೆಳೆಗಳ ಸ್ಥಳವನ್ನು ಉಳಿಸಿದ್ದಾರೆಯೇ ಪರಿಶೀಲಿಸಿ.",
+      nearbyCrops: "ಹತ್ತಿರದ ಬೆಳೆಗಳು",
+      farmer: "ರೈತ",
+      localFarmer: "ಸ್ಥಳೀಯ ರೈತ",
+      away: "ದೂರ",
+      available: "ಲಭ್ಯವಿದೆ",
+      buyDirectly: "ನೇರವಾಗಿ ಖರೀದಿಸಿ",
+      products: "ಉತ್ಪನ್ನಗಳು",
+      searchCrops: "ಬೆಳೆಗಳನ್ನು ಹುಡುಕಿ...",
+      noCrops: "ಯಾವುದೇ ಬೆಳೆಗಳು ಕಂಡುಬಂದಿಲ್ಲ",
+      tryAnotherCrop: "ಬೇರೆ ಬೆಳೆಯ ಹೆಸರನ್ನು ಹುಡುಕಿ.",
+      showAllCrops: "ಎಲ್ಲಾ ಬೆಳೆಗಳನ್ನು ತೋರಿಸು",
+      fresh: "ತಾಜಾ",
+      copyright: "ರೈತರು ಮತ್ತು ಖರೀದಿದಾರರನ್ನು ನೇರವಾಗಿ ಸಂಪರ್ಕಿಸುವುದು.",
+      backMarketplace: "ಮಾರುಕಟ್ಟೆಗೆ ಹಿಂತಿರುಗಿ",
+      selectQuantity: "ಪ್ರಮಾಣ ಆಯ್ಕೆಮಾಡಿ",
+      deliveryAddress: "ವಿತರಣಾ ವಿಳಾಸ",
+      reviewPayment: "ಆರ್ಡರ್ ಮತ್ತು ಪಾವತಿ ಪರಿಶೀಲನೆ",
+      selectQuantityTitle: "ಪ್ರಮಾಣ ಆಯ್ಕೆಮಾಡಿ",
+      selectQuantityDescription: "ನೀವು ಎಷ್ಟು ಕಿಲೋಗ್ರಾಂ ಖರೀದಿಸಲು ಬಯಸುತ್ತೀರಿ ಎಂದು ಆಯ್ಕೆಮಾಡಿ.",
+      quantityKg: "ಕಿಲೋಗ್ರಾಂಗಳಲ್ಲಿ ಪ್ರಮಾಣ *",
+      estimatedTotal: "ಅಂದಾಜು ಒಟ್ಟು ಮೊತ್ತ",
+      continueAddress: "ವಿತರಣಾ ವಿಳಾಸಕ್ಕೆ ಮುಂದುವರಿಯಿರಿ",
+      enterAddress: "ವಿತರಣಾ ವಿಳಾಸ ನಮೂದಿಸಿ",
+      addressDescription: "ರೈತರು ನಿಮ್ಮ ಆರ್ಡರ್ ತಲುಪಿಸಬೇಕಾದ ವಿಳಾಸವನ್ನು ನೀಡಿ.",
+      fullName: "ಪೂರ್ಣ ಹೆಸರು *",
+      enterFullName: "ಪೂರ್ಣ ಹೆಸರನ್ನು ನಮೂದಿಸಿ",
+      phone: "ಫೋನ್ ಸಂಖ್ಯೆ *",
+      enterPhone: "ಫೋನ್ ಸಂಖ್ಯೆಯನ್ನು ನಮೂದಿಸಿ",
+      house: "ಮನೆ / ಫ್ಲಾಟ್ ಸಂಖ್ಯೆ *",
+      housePlaceholder: "ಮನೆ ಅಥವಾ ಫ್ಲಾಟ್ ಸಂಖ್ಯೆ",
+      street: "ರಸ್ತೆ / ಪ್ರದೇಶ *",
+      streetPlaceholder: "ರಸ್ತೆ ಅಥವಾ ಪ್ರದೇಶ",
+      city: "ನಗರ *",
+      state: "ರಾಜ್ಯ *",
+      pincode: "ಪಿನ್ ಕೋಡ್ *",
+      pincodePlaceholder: "6 ಅಂಕಿಯ ಪಿನ್ ಕೋಡ್",
+      instructions: "ವಿತರಣಾ ಸೂಚನೆಗಳು (ಐಚ್ಛಿಕ)",
+      instructionsPlaceholder: "ಗುರುತಿನ ಸ್ಥಳ ಅಥವಾ ವಿತರಣಾ ಸೂಚನೆಗಳು",
+      back: "ಹಿಂದಕ್ಕೆ",
+      reviewOrder: "ಆರ್ಡರ್ ಪರಿಶೀಲಿಸಿ",
+      reviewTitle: "ಆರ್ಡರ್ ಮತ್ತು ಒಟ್ಟು ಮೊತ್ತ ಪರಿಶೀಲಿಸಿ",
+      reviewDescription: "ಆರ್ಡರ್ ಮಾಡುವ ಮೊದಲು ಆರ್ಡರ್, ವಿಳಾಸ ಮತ್ತು ಪಾವತಿ ವಿಧಾನ ಪರಿಶೀಲಿಸಿ.",
+      orderSummary: "ಆರ್ಡರ್ ವಿವರಗಳು",
+      crop: "ಬೆಳೆ",
+      quantity: "ಪ್ರಮಾಣ",
+      pricePerKg: "ಪ್ರತಿ ಕೆಜಿಗೆ ಬೆಲೆ",
+      total: "ಒಟ್ಟು",
+      editAddress: "ವಿಳಾಸ ಸಂಪಾದಿಸಿ",
+      paymentMethod: "ಪಾವತಿ ವಿಧಾನ",
+      cod: "ವಿತರಣೆಯ ಸಮಯದಲ್ಲಿ ನಗದು (COD)",
+      paymentPending: "ಪಾವತಿ ಸ್ಥಿತಿ: ಬಾಕಿ ಇದೆ. ಆರ್ಡರ್ ತಲುಪಿದಾಗ ಪಾವತಿಸಿ.",
+      placingOrder: "ಆರ್ಡರ್ ಮಾಡಲಾಗುತ್ತಿದೆ...",
+      placeOrder: "ಆರ್ಡರ್ ಮಾಡಿ",
+      orderSuccessTitle: "ಆರ್ಡರ್ ಯಶಸ್ವಿಯಾಗಿ ಮಾಡಲಾಗಿದೆ!",
+      orderSuccessDescription: "ನಿಮ್ಮ ಆರ್ಡರ್ ಉಳಿಸಲಾಗಿದೆ. ನನ್ನ ಆರ್ಡರ್‌ಗಳಲ್ಲಿ ಅದರ ಸ್ಥಿತಿಯನ್ನು ಪರಿಶೀಲಿಸಬಹುದು.",
+      orderId: "ಆರ್ಡರ್ ಐಡಿ",
+      payment: "ಪಾವತಿ",
+      paymentStatus: "ಪಾವತಿ ಸ್ಥಿತಿ",
+      pending: "ಬಾಕಿ ಇದೆ",
+      deliveryAddressLabel: "ವಿತರಣಾ ವಿಳಾಸ",
+      continueShopping: "ಖರೀದಿ ಮುಂದುವರಿಸಿ",
+      trackOrder: "ಆರ್ಡರ್ ಟ್ರ್ಯಾಕ್ ಮಾಡಿ",
+      secureCheckout: "ಸುರಕ್ಷಿತ ಚೆಕ್‌ಔಟ್",
+      orderPlaced: "ನಿಮ್ಮ ಆರ್ಡರ್ ಯಶಸ್ವಿಯಾಗಿ ಮಾಡಲಾಗಿದೆ.",
+      orderFailed: "ಆರ್ಡರ್ ಮಾಡಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ. ಇಂಟರ್ನೆಟ್ ಮತ್ತು ಲಭ್ಯವಿರುವ ಸ್ಟಾಕ್ ಪರಿಶೀಲಿಸಿ.",
+      stockChanged: "ಲಭ್ಯವಿರುವ ಸ್ಟಾಕ್ ಬದಲಾಗಿದೆ. ದಯವಿಟ್ಟು ಹೊಸ ಸ್ಟಾಕ್ ಪರಿಶೀಲಿಸಿ.",
+      unavailable: "ಈ ಉತ್ಪನ್ನ ಈಗ ಲಭ್ಯವಿಲ್ಲ.",
+      loginAgain: "ಆರ್ಡರ್ ಮಾಡುವ ಮೊದಲು ದಯವಿಟ್ಟು ಮತ್ತೆ ಲಾಗಿನ್ ಮಾಡಿ.",
+      invalidQuantity: "ದಯವಿಟ್ಟು ಸರಿಯಾದ ಕಿಲೋಗ್ರಾಂ ಪ್ರಮಾಣವನ್ನು ನಮೂದಿಸಿ.",
+      invalidPrice: "ಉತ್ಪನ್ನದ ಬೆಲೆ ಸರಿಯಾಗಿಲ್ಲ. ರೈತರನ್ನು ಸಂಪರ್ಕಿಸಿ.",
+      stockError: "ಲಭ್ಯವಿರುವ ಸ್ಟಾಕ್ ಪರಿಶೀಲಿಸಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ.",
+      onlyAvailable: "ಕೇವಲ",
+      kgAvailable: "ಕಿಲೋಗ್ರಾಂ ಮಾತ್ರ ಈಗ ಲಭ್ಯವಿದೆ.",
+      enterNameError: "ದಯವಿಟ್ಟು ನಿಮ್ಮ ಪೂರ್ಣ ಹೆಸರನ್ನು ನಮೂದಿಸಿ.",
+      enterPhoneError: "ದಯವಿಟ್ಟು ನಿಮ್ಮ ಫೋನ್ ಸಂಖ್ಯೆಯನ್ನು ನಮೂದಿಸಿ.",
+      enterHouseError: "ದಯವಿಟ್ಟು ಮನೆ ಅಥವಾ ಫ್ಲಾಟ್ ಸಂಖ್ಯೆಯನ್ನು ನಮೂದಿಸಿ.",
+      enterStreetError: "ದಯವಿಟ್ಟು ರಸ್ತೆ ಅಥವಾ ಪ್ರದೇಶವನ್ನು ನಮೂದಿಸಿ.",
+      enterCityError: "ದಯವಿಟ್ಟು ನಿಮ್ಮ ನಗರವನ್ನು ನಮೂದಿಸಿ.",
+      enterStateError: "ದಯವಿಟ್ಟು ನಿಮ್ಮ ರಾಜ್ಯವನ್ನು ನಮೂದಿಸಿ.",
+      enterPincodeError: "ದಯವಿಟ್ಟು ನಿಮ್ಮ ಪಿನ್ ಕೋಡ್ ನಮೂದಿಸಿ.",
+      invalidPhone: "ದಯವಿಟ್ಟು ಸರಿಯಾದ ಫೋನ್ ಸಂಖ್ಯೆಯನ್ನು ನಮೂದಿಸಿ.",
+      invalidPincode: "ದಯವಿಟ್ಟು ಸರಿಯಾದ 6 ಅಂಕಿಯ ಪಿನ್ ಕೋಡ್ ನಮೂದಿಸಿ.",
+      deliveryInstructions: "ವಿತರಣಾ ಸೂಚನೆಗಳು",
+      searching: "ಹುಡುಕುತ್ತಿದ್ದೇನೆ",
+      showCrops: "ಲಭ್ಯವಿರುವ ಎಲ್ಲಾ ಬೆಳೆಗಳನ್ನು ತೋರಿಸುತ್ತಿದ್ದೇನೆ.",
+      noCrop: "ಆ ಉತ್ಪನ್ನ ಸಿಗಲಿಲ್ಲ. ಬೇರೆ ಬೆಳೆಯ ಹೆಸರನ್ನು ಹೇಳಿ.",
+      notUnderstood: "ಕ್ಷಮಿಸಿ, ನನಗೆ ಅರ್ಥವಾಗಲಿಲ್ಲ. ಮತ್ತೆ ಮಾತನಾಡಿ ಅಥವಾ ಸಹಾಯ ಎಂದು ಹೇಳಿ.",
+      noSpeech: "ನಿಮ್ಮ ಮಾತುಗಳನ್ನು ಗುರುತಿಸಲಾಗಲಿಲ್ಲ. ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.",
+      micDenied: "ಬ್ರೌಸರ್ ಸೆಟ್ಟಿಂಗ್‌ಗಳಲ್ಲಿ ಮೈಕ್ರೋಫೋನ್ ಅನುಮತಿ ನೀಡಿ.",
+      voiceUnavailable: "ಈ ಬ್ರೌಸರ್‌ನಲ್ಲಿ ಧ್ವನಿ ಗುರುತಿಸುವಿಕೆ ಲಭ್ಯವಿಲ್ಲ. Google Chrome ಬಳಸಿ.",
+      openingOrders: "ನಿಮ್ಮ ಆರ್ಡರ್‌ಗಳನ್ನು ತೆರೆಯುತ್ತಿದ್ದೇನೆ.",
+      openingWeather: "ಹವಾಮಾನ ಮಾಹಿತಿಯನ್ನು ತೆರೆಯುತ್ತಿದ್ದೇನೆ.",
+      openingProfile: "ನಿಮ್ಮ ಪ್ರೊಫೈಲ್ ತೆರೆಯುತ್ತಿದ್ದೇನೆ.",
+      dashboard: "ನೀವು ಖರೀದಿದಾರರ ಡ್ಯಾಶ್‌ಬೋರ್ಡ್‌ನಲ್ಲಿದ್ದೀರಿ.",
+      weatherFailed: "ಹವಾಮಾನವನ್ನು ಲೋಡ್ ಮಾಡಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ.",
+      weatherLocation: "ಸ್ಥಳೀಯ ಹವಾಮಾನ ನೋಡಲು ಸ್ಥಳ ಅನುಮತಿ ನೀಡಿ.",
+      humidityLabel: "ತೇವಾಂಶ",
+      windLabel: "ಗಾಳಿ",
+    },
+  };
+
+  const T = (key) =>
+    translations[appLanguage]?.[key] ||
+    translations.en[key] ||
+    key;
+
+  const voiceMessages = {
+    en: {
+      listening: "Listening. Please speak now.",
+      help: translations.en.help,
+      notUnderstood: translations.en.notUnderstood,
+      noSpeech: translations.en.noSpeech,
+      micDenied: translations.en.micDenied,
+      voiceUnavailable: translations.en.voiceUnavailable,
+      searching: "Searching for",
+      showCrops: translations.en.showCrops,
+      noCrop: translations.en.noCrop,
+      orderSuccess: translations.en.orderPlaced,
+      orderFailed: translations.en.orderFailed,
+      stockChanged: translations.en.stockChanged,
+      unavailable: translations.en.unavailable,
+      loginAgain: translations.en.loginAgain,
       openingOrders: "Opening your orders.",
       openingWeather: "Opening weather information.",
       openingProfile: "Opening your profile.",
       dashboard: "You are on the buyer dashboard.",
       onlyAvailable: "Only",
       kgAvailable: "kilograms are currently available.",
-      invalidQuantity: "Please provide a valid quantity in kilograms.",
-      invalidPrice: "The product price is invalid. Please contact the farmer.",
-      stockError: "The available stock could not be verified.",
+      invalidQuantity: translations.en.invalidQuantity,
+      invalidPrice: translations.en.invalidPrice,
+      stockError: translations.en.stockError,
     },
-    "hi-IN": {
+    hi: {
       listening: "मैं सुन रही हूँ। कृपया अब बोलिए।",
-      help: "उपलब्ध फसलें दिखाने, टमाटर खोजने, फसल खरीदने, अपने ऑर्डर देखने या मौसम की जानकारी लेने के लिए बोलें।",
-      notUnderstood: "माफ़ कीजिए, मैं समझ नहीं पाई। कृपया फिर से बोलें या मदद कहें।",
-      noSpeech: "मैं आपकी आवाज़ पहचान नहीं पाई। कृपया फिर से कोशिश करें।",
-      micDenied: "कृपया ब्राउज़र सेटिंग्स में माइक्रोफ़ोन की अनुमति दें।",
-      voiceUnavailable: "इस ब्राउज़र में वॉइस पहचान उपलब्ध नहीं है। कृपया Google Chrome का उपयोग करें।",
+      help: translations.hi.help,
+      notUnderstood: translations.hi.notUnderstood,
+      noSpeech: translations.hi.noSpeech,
+      micDenied: translations.hi.micDenied,
+      voiceUnavailable: translations.hi.voiceUnavailable,
       searching: "खोज रही हूँ",
-      showCrops: "सभी उपलब्ध फसलें दिखा रही हूँ।",
-      noCrop: "मुझे यह उत्पाद नहीं मिला। कृपया किसी दूसरी फसल का नाम बोलें।",
+      showCrops: translations.hi.showCrops,
+      noCrop: translations.hi.noCrop,
       orderSuccess: "आपका ऑर्डर सफलतापूर्वक दे दिया गया है।",
-      orderFailed: "ऑर्डर नहीं हो पाया। कृपया इंटरनेट और उपलब्ध स्टॉक जाँचें।",
-      stockChanged: "उपलब्ध स्टॉक बदल गया है। कृपया नया स्टॉक देखें।",
-      unavailable: "यह उत्पाद अब उपलब्ध नहीं है।",
-      loginAgain: "ऑर्डर देने से पहले कृपया दोबारा लॉगिन करें।",
+      orderFailed: translations.hi.orderFailed,
+      stockChanged: translations.hi.stockChanged,
+      unavailable: translations.hi.unavailable,
+      loginAgain: translations.hi.loginAgain,
       openingOrders: "आपके ऑर्डर खोल रही हूँ।",
       openingWeather: "मौसम की जानकारी खोल रही हूँ।",
-      openingProfile: "आपकी प्रोफाइल खोल रही हूँ।",
-      dashboard: "आप बायर डैशबोर्ड पर हैं।",
+      openingProfile: "आपकी प्रोफ़ाइल खोल रही हूँ।",
+      dashboard: "आप खरीदार डैशबोर्ड पर हैं।",
       onlyAvailable: "केवल",
       kgAvailable: "किलोग्राम अभी उपलब्ध हैं।",
-      invalidQuantity: "कृपया किलोग्राम में सही मात्रा बताएं।",
-      invalidPrice: "उत्पाद की कीमत सही नहीं है।",
-      stockError: "उपलब्ध स्टॉक की पुष्टि नहीं हो पाई।",
+      invalidQuantity: translations.hi.invalidQuantity,
+      invalidPrice: translations.hi.invalidPrice,
+      stockError: translations.hi.stockError,
     },
-    "kn-IN": {
+    kn: {
       listening: "ನಾನು ಕೇಳುತ್ತಿದ್ದೇನೆ. ದಯವಿಟ್ಟು ಈಗ ಮಾತನಾಡಿ.",
-      help: "ಲಭ್ಯವಿರುವ ಬೆಳೆಗಳನ್ನು ತೋರಿಸಲು, ಟೊಮೇಟೊ ಹುಡುಕಲು, ಬೆಳೆ ಖರೀದಿಸಲು, ನನ್ನ ಆರ್ಡರ್‌ಗಳನ್ನು ನೋಡಲು ಅಥವಾ ಹವಾಮಾನ ಪರಿಶೀಲಿಸಲು ಹೇಳಿ.",
-      notUnderstood: "ಕ್ಷಮಿಸಿ, ನನಗೆ ಅರ್ಥವಾಗಲಿಲ್ಲ. ದಯವಿಟ್ಟು ಮತ್ತೆ ಮಾತನಾಡಿ.",
-      noSpeech: "ನಿಮ್ಮ ಮಾತುಗಳನ್ನು ಗುರುತಿಸಲಾಗಲಿಲ್ಲ. ದಯವಿಟ್ಟು ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.",
-      micDenied: "ದಯವಿಟ್ಟು ಬ್ರೌಸರ್ ಸೆಟ್ಟಿಂಗ್‌ಗಳಲ್ಲಿ ಮೈಕ್ರೋಫೋನ್ ಅನುಮತಿ ನೀಡಿ.",
-      voiceUnavailable: "ಈ ಬ್ರೌಸರ್‌ನಲ್ಲಿ ಧ್ವನಿ ಗುರುತಿಸುವಿಕೆ ಲಭ್ಯವಿಲ್ಲ. ದಯವಿಟ್ಟು Google Chrome ಬಳಸಿ.",
+      help: translations.kn.help,
+      notUnderstood: translations.kn.notUnderstood,
+      noSpeech: translations.kn.noSpeech,
+      micDenied: translations.kn.micDenied,
+      voiceUnavailable: translations.kn.voiceUnavailable,
       searching: "ಹುಡುಕುತ್ತಿದ್ದೇನೆ",
-      showCrops: "ಲಭ್ಯವಿರುವ ಎಲ್ಲಾ ಬೆಳೆಗಳನ್ನು ತೋರಿಸುತ್ತಿದ್ದೇನೆ.",
-      noCrop: "ಆ ಉತ್ಪನ್ನ ಸಿಗಲಿಲ್ಲ. ದಯವಿಟ್ಟು ಬೇರೆ ಬೆಳೆಯ ಹೆಸರನ್ನು ಹೇಳಿ.",
+      showCrops: translations.kn.showCrops,
+      noCrop: translations.kn.noCrop,
       orderSuccess: "ನಿಮ್ಮ ಆರ್ಡರ್ ಯಶಸ್ವಿಯಾಗಿ ಮಾಡಲಾಗಿದೆ.",
-      orderFailed: "ಆರ್ಡರ್ ಮಾಡಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ. ಇಂಟರ್ನೆಟ್ ಮತ್ತು ಸ್ಟಾಕ್ ಪರಿಶೀಲಿಸಿ.",
-      stockChanged: "ಲಭ್ಯವಿರುವ ಸ್ಟಾಕ್ ಬದಲಾಗಿದೆ. ದಯವಿಟ್ಟು ಹೊಸ ಸ್ಟಾಕ್ ಪರಿಶೀಲಿಸಿ.",
-      unavailable: "ಈ ಉತ್ಪನ್ನ ಈಗ ಲಭ್ಯವಿಲ್ಲ.",
-      loginAgain: "ಆರ್ಡರ್ ಮಾಡುವ ಮೊದಲು ದಯವಿಟ್ಟು ಮತ್ತೆ ಲಾಗಿನ್ ಮಾಡಿ.",
+      orderFailed: translations.kn.orderFailed,
+      stockChanged: translations.kn.stockChanged,
+      unavailable: translations.kn.unavailable,
+      loginAgain: translations.kn.loginAgain,
       openingOrders: "ನಿಮ್ಮ ಆರ್ಡರ್‌ಗಳನ್ನು ತೆರೆಯುತ್ತಿದ್ದೇನೆ.",
       openingWeather: "ಹವಾಮಾನ ಮಾಹಿತಿಯನ್ನು ತೆರೆಯುತ್ತಿದ್ದೇನೆ.",
       openingProfile: "ನಿಮ್ಮ ಪ್ರೊಫೈಲ್ ತೆರೆಯುತ್ತಿದ್ದೇನೆ.",
       dashboard: "ನೀವು ಖರೀದಿದಾರರ ಡ್ಯಾಶ್‌ಬೋರ್ಡ್‌ನಲ್ಲಿದ್ದೀರಿ.",
       onlyAvailable: "ಕೇವಲ",
       kgAvailable: "ಕಿಲೋಗ್ರಾಂ ಮಾತ್ರ ಈಗ ಲಭ್ಯವಿದೆ.",
-      invalidQuantity: "ದಯವಿಟ್ಟು ಸರಿಯಾದ ಕಿಲೋಗ್ರಾಂ ಪ್ರಮಾಣವನ್ನು ತಿಳಿಸಿ.",
-      invalidPrice: "ಉತ್ಪನ್ನದ ಬೆಲೆ ಸರಿಯಾಗಿಲ್ಲ.",
-      stockError: "ಲಭ್ಯವಿರುವ ಸ್ಟಾಕ್ ಪರಿಶೀಲಿಸಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ.",
+      invalidQuantity: translations.kn.invalidQuantity,
+      invalidPrice: translations.kn.invalidPrice,
+      stockError: translations.kn.stockError,
     },
   };
 
   const voiceT = (key) =>
-    messages[language]?.[key] || messages["en-IN"][key] || "";
+    voiceMessages[appLanguage]?.[key] ||
+    voiceMessages.en[key] ||
+    "";
 
- 
-const normalizeText = (value) =>
-  String(value || "")
-    .toLowerCase()
-    .normalize("NFC")
-    .replace(/[०-९]/g, (digit) =>
-      String("०१२३४५६७८९".indexOf(digit))
-    )
-    .replace(/[\u200B-\u200D\uFEFF]/g, "")
-    .replace(/[.,!?।]/g, "")
-    .replace(/\s+/g, " ")
-    .trim();
+  const normalizeText = (value) =>
+    String(value || "")
+      .toLowerCase()
+      .normalize("NFC")
+      .replace(/[०-९]/g, (digit) =>
+        String("०१२३४५६७८९".indexOf(digit))
+      )
+      .replace(/[\u200B-\u200D\uFEFF]/g, "")
+      .replace(/[.,!?।]/g, "")
+      .replace(/\s+/g, " ")
+      .trim();
 
   const speak = (message, onFinished) => {
     setVoiceMessage(message);
@@ -196,8 +633,12 @@ const normalizeText = (value) =>
     const voices = window.speechSynthesis.getVoices();
 
     const selectedVoice =
-      voices.find((voice) => voice.lang.toLowerCase() === language.toLowerCase()) ||
-      voices.find((voice) => voice.lang.toLowerCase().startsWith(prefix));
+      voices.find(
+        (voice) => voice.lang.toLowerCase() === language.toLowerCase()
+      ) ||
+      voices.find((voice) =>
+        voice.lang.toLowerCase().startsWith(prefix)
+      );
 
     if (selectedVoice) utterance.voice = selectedVoice;
     if (onFinished) utterance.onend = onFinished;
@@ -205,32 +646,99 @@ const normalizeText = (value) =>
     window.speechSynthesis.speak(utterance);
   };
 
-  useEffect(() => {
-    setVoiceMessage(voiceT("help"));
-    loadCrops();
-    loadOrders();
-    loadWeather();
+  const getImageUrl = (imageUrl) => {
+    if (!imageUrl) return "";
+    if (imageUrl.startsWith("http")) return imageUrl;
 
-    return () => {
-      if (recognitionRef.current) {
-        try {
-          recognitionRef.current.stop();
-        } catch {
-          // Recognition may already be stopped.
-        }
-      }
+    const baseURL =
+      import.meta.env.VITE_API_URL ||
+      "https://farmconnect-ai-gkhb.onrender.com";
 
-      if ("speechSynthesis" in window) {
-        window.speechSynthesis.cancel();
-      }
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+    const cleanPath = imageUrl.replace(/\\/g, "/");
+    return `${baseURL}/${cleanPath.replace(/^\/+/, "")}`;
+  };
 
-  useEffect(() => {
-    setVoiceMessage(voiceT("help"));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [language]);
+  const getCropVoiceNames = (crop) => {
+    const names = [
+      crop.crop_name,
+      crop.crop_name_en,
+      crop.crop_name_hi,
+      crop.crop_name_kn,
+      crop.name,
+      ...(Array.isArray(crop.aliases) ? crop.aliases : []),
+      ...(Array.isArray(crop.aliases_hi) ? crop.aliases_hi : []),
+      ...(Array.isArray(crop.aliases_kn) ? crop.aliases_kn : []),
+    ];
+
+    return [
+      ...new Set(names.map((name) => normalizeText(name)).filter(Boolean)),
+    ];
+  };
+
+  const findCropByVoice = (name) => {
+    const wanted = normalizeText(name);
+    if (!wanted) return null;
+
+    const exactMatch = crops.find((crop) =>
+      getCropVoiceNames(crop).includes(wanted)
+    );
+
+    if (exactMatch) return exactMatch;
+
+    const matches = crops
+      .map((crop) => ({
+        crop,
+        names: getCropVoiceNames(crop),
+      }))
+      .filter(({ names }) =>
+        names.some(
+          (cropName) =>
+            cropName.includes(wanted) || wanted.includes(cropName)
+        )
+      )
+      .sort((a, b) => {
+        const aLength = Math.min(
+          ...a.names.map((name) => Math.abs(name.length - wanted.length))
+        );
+        const bLength = Math.min(
+          ...b.names.map((name) => Math.abs(name.length - wanted.length))
+        );
+        return aLength - bLength;
+      });
+
+    return matches[0]?.crop || null;
+  };
+
+  const cropDisplayName = (crop) =>
+    translatedCropNames[String(crop?.id)] || crop?.crop_name || "";
+
+  const translateCropNames = async (cropList) => {
+    if (appLanguage === "en" || !Array.isArray(cropList)) {
+      setTranslatedCropNames({});
+      return;
+    }
+
+    const uniqueCrops = [
+      ...new Map(
+        cropList
+          .filter((crop) => crop?.id && crop?.crop_name)
+          .map((crop) => [String(crop.id), crop])
+      ).values(),
+    ];
+
+    const results = await Promise.all(
+      uniqueCrops.map(async (crop) => {
+        const translated = await translateText(
+          crop.crop_name,
+          appLanguage,
+          "auto"
+        );
+        return [String(crop.id), translated];
+      })
+    );
+
+    setTranslatedCropNames(Object.fromEntries(results));
+  };
 
   const loadCrops = async () => {
     try {
@@ -242,84 +750,10 @@ const normalizeText = (value) =>
         : [];
 
       setCrops(data);
-      console.log("Sample product data:", data[0]);
-      console.log("All product names:", data.map((crop) => crop.crop_name));
     } catch (error) {
       console.error("Crop error:", error);
       setCrops([]);
     }
-  };
-
-  // Find crops near the buyer's current location.
-  const findNearbyCrops = () => {
-    if (!navigator.geolocation) {
-      setNearbyError("Location is not supported by this browser.");
-      return;
-    }
-
-    setNearbyLoading(true);
-    setNearbyError("");
-    setNearbySearched(false);
-    setNearbyCrops([]);
-
-    navigator.geolocation.getCurrentPosition(
-      async (position) => {
-        const { latitude, longitude } = position.coords;
-
-        setBuyerLocation({ latitude, longitude });
-
-        try {
-          const response = await api.get("/nearby-crops", {
-            params: {
-              lat: latitude,
-              lon: longitude,
-              radius: Number(nearbyRadius),
-            },
-          });
-
-          const data = Array.isArray(response.data)
-            ? response.data
-            : Array.isArray(response.data?.crops)
-            ? response.data.crops
-            : [];
-
-          setNearbyCrops(data);
-          setNearbySearched(true);
-        } catch (error) {
-          console.error(
-            "Nearby crop search error:",
-            error.response?.data || error
-          );
-
-          setNearbyError(
-            error.response?.data?.error ||
-              error.response?.data?.message ||
-              "Unable to find nearby crops. Please try again."
-          );
-        } finally {
-          setNearbyLoading(false);
-        }
-      },
-      (error) => {
-        console.error("Buyer location error:", error.message);
-
-        const errorMessages = {
-          1: "Location permission was denied. Allow location access in your browser settings.",
-          2: "Your location could not be determined. Please try again.",
-          3: "Location request timed out. Please try again.",
-        };
-
-        setNearbyError(
-          errorMessages[error.code] || "Unable to access your location."
-        );
-        setNearbyLoading(false);
-      },
-      {
-        enableHighAccuracy: false,
-        timeout: 15000,
-        maximumAge: 60000,
-      }
-    );
   };
 
   const loadOrders = async () => {
@@ -349,7 +783,7 @@ const normalizeText = (value) =>
 
   const loadWeather = () => {
     if (!navigator.geolocation) {
-      setWeatherError("Location is not supported by this browser.");
+      setWeatherError(T("locationUnsupported"));
       setWeatherLoading(false);
       return;
     }
@@ -370,7 +804,7 @@ const normalizeText = (value) =>
         } catch (error) {
           console.error("Buyer weather error:", error.response?.data || error);
           setWeatherError(
-            error.response?.data?.error || "Unable to load weather."
+            error.response?.data?.error || T("weatherFailed")
           );
         } finally {
           setWeatherLoading(false);
@@ -378,7 +812,7 @@ const normalizeText = (value) =>
       },
       (error) => {
         console.error("Buyer location error:", error.message);
-        setWeatherError("Allow location access to see your local weather.");
+        setWeatherError(T("weatherLocation"));
         setWeatherLoading(false);
       },
       {
@@ -388,6 +822,135 @@ const normalizeText = (value) =>
       }
     );
   };
+
+  const findNearbyCrops = () => {
+    if (!navigator.geolocation) {
+      setNearbyError(T("locationUnsupported"));
+      return;
+    }
+
+    setNearbyLoading(true);
+    setNearbyError("");
+    setNearbySearched(false);
+    setNearbyCrops([]);
+
+    navigator.geolocation.getCurrentPosition(
+      async (position) => {
+        const { latitude, longitude } = position.coords;
+        setBuyerLocation({ latitude, longitude });
+
+        try {
+          const response = await api.get("/nearby-crops", {
+            params: {
+              lat: latitude,
+              lon: longitude,
+              radius: Number(nearbyRadius),
+            },
+          });
+
+          const data = Array.isArray(response.data)
+            ? response.data
+            : Array.isArray(response.data?.crops)
+            ? response.data.crops
+            : [];
+
+          setNearbyCrops(data);
+          setNearbySearched(true);
+        } catch (error) {
+          console.error(
+            "Nearby crop search error:",
+            error.response?.data || error
+          );
+
+          const backendMessage =
+            error.response?.data?.error ||
+            error.response?.data?.message;
+
+          setNearbyError(
+            backendMessage
+              ? await translateText(backendMessage, appLanguage)
+              : T("nearbyFailed")
+          );
+        } finally {
+          setNearbyLoading(false);
+        }
+      },
+      (error) => {
+        console.error("Buyer location error:", error.message);
+
+        const errorMessages = {
+          1: T("locationDenied"),
+          2: T("locationUnavailable"),
+          3: T("locationTimeout"),
+        };
+
+        setNearbyError(errorMessages[error.code] || T("locationFailed"));
+        setNearbyLoading(false);
+      },
+      {
+        enableHighAccuracy: false,
+        timeout: 15000,
+        maximumAge: 60000,
+      }
+    );
+  };
+
+  useEffect(() => {
+    setVoiceMessage(voiceT("help"));
+    loadCrops();
+    loadOrders();
+    loadWeather();
+
+    return () => {
+      if (recognitionRef.current) {
+        try {
+          recognitionRef.current.stop();
+        } catch {
+          // Recognition may already be stopped.
+        }
+      }
+
+      if ("speechSynthesis" in window) {
+        window.speechSynthesis.cancel();
+      }
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    setVoiceMessage(voiceT("help"));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [language]);
+
+  useEffect(() => {
+    translateCropNames([...crops, ...nearbyCrops]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [crops, nearbyCrops, appLanguage]);
+
+  useEffect(() => {
+    let active = true;
+
+    const translateWeather = async () => {
+      if (!weather?.weather || appLanguage === "en") {
+        setWeatherDescription(weather?.weather || "");
+        return;
+      }
+
+      const result = await translateText(
+        weather.weather,
+        appLanguage,
+        "auto"
+      );
+
+      if (active) setWeatherDescription(result);
+    };
+
+    translateWeather();
+
+    return () => {
+      active = false;
+    };
+  }, [weather, appLanguage]);
 
   const scrollToCrops = () => {
     document.getElementById("buyer-crops-section")?.scrollIntoView({
@@ -400,74 +963,6 @@ const normalizeText = (value) =>
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
-    // Dynamically recognize crop names returned by the backend.
-  // Supports English, Hindi, Kannada and optional crop aliases.
-  const getCropVoiceNames = (crop) => {
-    const names = [
-      crop.crop_name,
-      crop.crop_name_en,
-      crop.crop_name_hi,
-      crop.crop_name_kn,
-      crop.name,
-      ...(Array.isArray(crop.aliases) ? crop.aliases : []),
-      ...(Array.isArray(crop.aliases_hi) ? crop.aliases_hi : []),
-      ...(Array.isArray(crop.aliases_kn) ? crop.aliases_kn : []),
-    ];
-
-    return [
-      ...new Set(
-        names
-          .map((name) => normalizeText(name))
-          .filter(Boolean)
-      ),
-    ];
-  };
-
-  const translateCropName = (name) => normalizeText(name);
-
-  const findCropByVoice = (name) => {
-    const wanted = normalizeText(name);
-
-    if (!wanted) return null;
-
-    // Prefer an exact match.
-    const exactMatch = crops.find((crop) =>
-      getCropVoiceNames(crop).includes(wanted)
-    );
-
-    if (exactMatch) return exactMatch;
-
-    // Otherwise, find the closest partial match.
-    const matches = crops
-      .map((crop) => ({
-        crop,
-        names: getCropVoiceNames(crop),
-      }))
-      .filter(({ names }) =>
-        names.some(
-          (cropName) =>
-            cropName.includes(wanted) ||
-            wanted.includes(cropName)
-        )
-      )
-      .sort((a, b) => {
-        const aLength = Math.min(
-          ...a.names.map((name) =>
-            Math.abs(name.length - wanted.length)
-          )
-        );
-
-        const bLength = Math.min(
-          ...b.names.map((name) =>
-            Math.abs(name.length - wanted.length)
-          )
-        );
-
-        return aLength - bLength;
-      });
-
-    return matches[0]?.crop || null;
-  };
   const resetCheckout = () => {
     setCheckoutStep(0);
     setSelectedCrop(null);
@@ -514,7 +1009,12 @@ const normalizeText = (value) =>
       return false;
     }
 
-    if (!Number.isFinite(stock) || quantity > stock) {
+    if (!Number.isFinite(stock) || stock < 0) {
+      setCheckoutError(voiceT("stockError"));
+      return false;
+    }
+
+    if (quantity > stock) {
       setCheckoutError(
         `${voiceT("onlyAvailable")} ${stock} ${voiceT("kgAvailable")}`
       );
@@ -554,25 +1054,26 @@ const normalizeText = (value) =>
       .join(", ");
 
     const instructions = address.instructions.trim();
+
     return instructions
-      ? `${location}\nDelivery instructions: ${instructions}`
+      ? `${location}\n${T("deliveryInstructions")}: ${instructions}`
       : location;
   };
 
   const validateAddress = () => {
     const requiredFields = [
-      ["full_name", "Please enter your full name."],
-      ["phone", "Please enter your phone number."],
-      ["house", "Please enter your house or flat number."],
-      ["street", "Please enter your street or area."],
-      ["city", "Please enter your city."],
-      ["state", "Please enter your state."],
-      ["pincode", "Please enter your PIN code."],
+      ["full_name", "enterNameError"],
+      ["phone", "enterPhoneError"],
+      ["house", "enterHouseError"],
+      ["street", "enterStreetError"],
+      ["city", "enterCityError"],
+      ["state", "enterStateError"],
+      ["pincode", "enterPincodeError"],
     ];
 
-    for (const [field, message] of requiredFields) {
+    for (const [field, messageKey] of requiredFields) {
       if (!address[field].trim()) {
-        setCheckoutError(message);
+        setCheckoutError(T(messageKey));
         return false;
       }
     }
@@ -580,12 +1081,12 @@ const normalizeText = (value) =>
     const phoneDigits = address.phone.replace(/\D/g, "");
 
     if (phoneDigits.length < 10 || phoneDigits.length > 15) {
-      setCheckoutError("Please enter a valid phone number.");
+      setCheckoutError(T("invalidPhone"));
       return false;
     }
 
     if (!/^\d{6}$/.test(address.pincode.trim())) {
-      setCheckoutError("Please enter a valid 6-digit PIN code.");
+      setCheckoutError(T("invalidPincode"));
       return false;
     }
 
@@ -639,7 +1140,7 @@ const normalizeText = (value) =>
       const available = Number(currentCrop.quantity);
       const price = Number(currentCrop.price);
 
-      if (!Number.isFinite(available) || quantity > available) {
+      if (!Number.isFinite(available) || available < 0 || quantity > available) {
         setCrops(latestCrops);
         setSelectedCrop(currentCrop);
         setCheckoutError(voiceT("stockChanged"));
@@ -683,10 +1184,15 @@ const normalizeText = (value) =>
       window.scrollTo({ top: 0, behavior: "smooth" });
     } catch (error) {
       console.error("Order error:", error);
-      setCheckoutError(
+
+      const backendMessage =
         error.response?.data?.message ||
-          error.response?.data?.error ||
-          voiceT("orderFailed")
+        error.response?.data?.error;
+
+      setCheckoutError(
+        backendMessage
+          ? await translateText(backendMessage, appLanguage)
+          : voiceT("orderFailed")
       );
     } finally {
       processingRef.current = false;
@@ -731,28 +1237,62 @@ const normalizeText = (value) =>
     startCheckout(crop, String(amount));
 
     const total = amount * price;
+
     const promptText =
-      language === "hi-IN"
+      appLanguage === "hi"
         ? `आपने ${crop.crop_name} ${amount} किलोग्राम चुना है। कुल कीमत ${total.toFixed(2)} रुपये है। अब डिलीवरी पता भरकर ऑर्डर पूरा करें।`
-        : language === "kn-IN"
+        : appLanguage === "kn"
         ? `ನೀವು ${crop.crop_name} ${amount} ಕಿಲೋಗ್ರಾಂ ಆಯ್ಕೆ ಮಾಡಿದ್ದೀರಿ. ಒಟ್ಟು ಬೆಲೆ ${total.toFixed(2)} ರೂಪಾಯಿ. ಈಗ ಡೆಲಿವರಿ ವಿಳಾಸ ನೀಡಿ ಆರ್ಡರ್ ಪೂರ್ಣಗೊಳಿಸಿ.`
         : `You selected ${amount} kilograms of ${crop.crop_name}. The total is ${total.toFixed(2)} rupees. Please enter your delivery address to continue checkout.`;
 
     speak(promptText);
   };
 
-    const handleVoiceCommand = (spokenText) => {
-    const command = normalizeText(spokenText);
+  const handleVoiceCommand = async (spokenText) => {
+    let command = normalizeText(spokenText);
     setVoiceText(spokenText);
 
-    if (!command) {
-      return speak(voiceT("notUnderstood"));
+    if (appLanguage !== "en") {
+      try {
+        const response = await api.post("/translate", {
+          text: spokenText,
+          source: appLanguage,
+          target: "en",
+        });
+
+        command = normalizeText(response.data.translated);
+      } catch (error) {
+        console.error("Voice translation failed:", error);
+      }
     }
 
-    const isHindi = language === "hi-IN";
-    const isKannada = language === "kn-IN";
+    if (!command) return speak(voiceT("notUnderstood"));
 
-    // Help
+    const showCropsCommands = [
+      "show available crops",
+      "show crops",
+      "show all crops",
+      "show all products",
+      "show available products",
+      "open marketplace",
+      "all crops",
+      "सभी फसलें दिखाओ",
+      "सभी फसल दिखाओ",
+      "सभी फसलें",
+      "सभी फसल",
+      "फसल दिखाओ",
+      "फसलें दिखाओ",
+      "उपलब्ध फसलें दिखाओ",
+      "सभी उत्पाद दिखाओ",
+      "ಎಲ್ಲಾ ಬೆಳೆಗಳನ್ನು ತೋರಿಸು",
+      "ಎಲ್ಲಾ ಬೆಳೆ ತೋರಿಸು",
+      "ಎಲ್ಲಾ ಬೆಳೆಗಳು",
+      "ಬೆಳೆಗಳನ್ನು ತೋರಿಸು",
+      "ಬೆಳೆ ತೋರಿಸು",
+      "ಲಭ್ಯವಿರುವ ಬೆಳೆಗಳನ್ನು ತೋರಿಸು",
+      "ಎಲ್ಲಾ ಉತ್ಪನ್ನಗಳನ್ನು ತೋರಿಸು",
+    ];
+
     if (
       /\bhelp\b|\bwhat can you do\b|\bvoice commands\b|\bcommands\b/.test(command) ||
       command.includes("मदद") ||
@@ -762,7 +1302,6 @@ const normalizeText = (value) =>
       return speak(voiceT("help"));
     }
 
-    // Weather
     if (
       command.includes("weather") ||
       command.includes("मौसम") ||
@@ -772,7 +1311,6 @@ const normalizeText = (value) =>
       return;
     }
 
-    // Orders
     if (
       command.includes("my orders") ||
       command.includes("show orders") ||
@@ -788,7 +1326,6 @@ const normalizeText = (value) =>
       return;
     }
 
-    // Profile
     if (
       command.includes("my profile") ||
       command.includes("open profile") ||
@@ -799,34 +1336,17 @@ const normalizeText = (value) =>
       return;
     }
 
-    // Show all crops
-    
-      
-    // Show all crops - English, Hindi, Kannada
-        const showCropsCommands = [
-                 "show available crops",
-                 "show crops",
-                 "show all crops",
-                 "show all products",
-                 "show available products",
-                 "open marketplace",
-                 "all crops",
-                 "सभी फसलें दिखाओ",
-                 "सभी फसल दिखाओ",
-                 "सभी फसलें",
-                 "सभी फसल",
-                 "फसल दिखाओ",
-                 "फसलें दिखाओ",
-                 "उपलब्ध फसलें दिखाओ",
-                 "सभी उत्पाद दिखाओ",
-                 "ಎಲ್ಲಾ ಬೆಳೆಗಳನ್ನು ತೋರಿಸು",
-                 "ಎಲ್ಲಾ ಬೆಳೆ ತೋರಿಸು",
-                 "ಎಲ್ಲಾ ಬೆಳೆಗಳು",
-                 "ಬೆಳೆಗಳನ್ನು ತೋರಿಸು",
-                 "ಬೆಳೆ ತೋರಿಸು",
-                 "ಲಭ್ಯವಿರುವ ಬೆಳೆಗಳನ್ನು ತೋರಿಸು",
-                 "ಎಲ್ಲಾ ಉತ್ಪನ್ನಗಳನ್ನು ತೋರಿಸು",
-          ];
+    if (
+      command.includes("open dashboard") ||
+      command.includes("go to dashboard") ||
+      command === "dashboard" ||
+      command === "home" ||
+      command.includes("मुख्य पृष्ठ") ||
+      command.includes("ಡ್ಯಾಶ್‌ಬೋರ್ಡ್")
+    ) {
+      scrollToTop();
+      return speak(voiceT("dashboard"));
+    }
 
     const shouldShowCrops = showCropsCommands.some((phrase) =>
       command.includes(normalizeText(phrase))
@@ -839,20 +1359,15 @@ const normalizeText = (value) =>
       return;
     }
 
-     
-
-    // Purchase commands in English, Hindi and Kannada.
-    
-const purchasePatterns = [
-  /\b(?:buy|order|purchase|get)\s+(\d+(?:\.\d+)?)\s*(?:kg|kgs|kilograms?|kilos?)\s+(?:of\s+)?(.+)$/,
-  /(\d+(?:\.\d+)?)\s*(?:kg|kgs|kilograms?)\s+(.+?)\s*(?:buy|order|purchase|get)$/,
-  /(\d+(?:\.\d+)?)\s*(?:kg|kgs|kilograms?)\s+(.+?)\s*(?:खरीदो|खरीदें|ऑर्डर करो|मंगाओ)$/,
-  /(?:खरीदो|खरीदें|ऑर्डर करो|मंगाओ)\s+(\d+(?:\.\d+)?)\s*(?:किलो|किलोग्राम|केजी)\s+(.+)$/,
-  /(\d+(?:\.\d+)?)\s*(?:किलो|किलोग्राम|केजी)\s+(.+?)\s*(?:खरीदो|खरीदें|ऑर्डर करो|मंगाओ)$/,
-  /(\d+(?:\.\d+)?)\s*(?:ಕೆಜಿ|ಕಿಲೋ|ಕಿಲೋಗ್ರಾಂ)\s+(.+?)\s*(?:ಖರೀದಿಸು|ಖರೀದಿಸಿ|ಆರ್ಡರ್ ಮಾಡು)$/,
-  /(?:ಖರೀದಿಸು|ಖರೀದಿಸಿ|ಆರ್ಡರ್ ಮಾಡು)\s+(\d+(?:\.\d+)?)\s*(?:ಕೆಜಿ|ಕಿಲೋ|ಕಿಲೋಗ್ರಾಂ)\s+(.+)$/,
-];
-
+    const purchasePatterns = [
+      /\b(?:buy|order|purchase|get)\s+(\d+(?:\.\d+)?)\s*(?:kg|kgs|kilograms?|kilos?)\s+(?:of\s+)?(.+)$/,
+      /(\d+(?:\.\d+)?)\s*(?:kg|kgs|kilograms?)\s+(.+?)\s*(?:buy|order|purchase|get)$/,
+      /(\d+(?:\.\d+)?)\s*(?:kg|kgs|kilograms?)\s+(.+?)\s*(?:खरीदो|खरीदें|ऑर्डर करो|मंगाओ)$/,
+      /(?:खरीदो|खरीदें|ऑर्डर करो|मंगाओ)\s+(\d+(?:\.\d+)?)\s*(?:किलो|किलोग्राम|केजी)\s+(.+)$/,
+      /(\d+(?:\.\d+)?)\s*(?:किलो|किलोग्राम|केजी)\s+(.+?)\s*(?:खरीदो|खरीदें|ऑर्डर करो|मंगाओ)$/,
+      /(\d+(?:\.\d+)?)\s*(?:ಕೆಜಿ|ಕಿಲೋ|ಕಿಲೋಗ್ರಾಂ)\s+(.+?)\s*(?:ಖರೀದಿಸು|ಖರೀದಿಸಿ|ಆರ್ಡರ್ ಮಾಡು)$/,
+      /(?:ಖರೀದಿಸು|ಖರೀದಿಸಿ|ಆರ್ಡರ್ ಮಾಡು)\s+(\d+(?:\.\d+)?)\s*(?:ಕೆಜಿ|ಕಿಲೋ|ಕಿಲೋಗ್ರಾಂ)\s+(.+)$/,
+    ];
 
     let purchaseMatch = null;
 
@@ -862,30 +1377,30 @@ const purchasePatterns = [
     }
 
     if (purchaseMatch) {
-  const quantity = Number(purchaseMatch[1]);
+      const quantity = Number(purchaseMatch[1]);
 
-  const cropName = purchaseMatch[2]
-    .replace(/\b(please|now|for me|of)\b/g, "")
-    .replace(/\b(buy|order|purchase|get)\b/g, "")
-    .replace(/खरीदो|खरीदें|खरीदना है|ऑर्डर करो|मंगाओ/g, "")
-    .replace(/खरीदना|कृपया|प्लीज/g, "")
-    .replace(/ಖರೀದಿಸು|ಖರೀದಿಸಿ|ಖರೀದಿಸಬೇಕು|ಆರ್ಡರ್ ಮಾಡು/g, "")
-    .replace(/ದಯವಿಟ್ಟು/g, "")
-    .replace(/^(का|की|के)\s+/g, "")
-    .replace(/\s+/g, " ")
-    .trim();
+      const cropName = purchaseMatch[2]
+        .replace(/\b(please|now|for me|of)\b/g, "")
+        .replace(/\b(buy|order|purchase|get)\b/g, "")
+        .replace(/खरीदो|खरीदें|खरीदना है|ऑर्डर करो|मंगाओ/g, "")
+        .replace(/खरीदना|कृपया|प्लीज/g, "")
+        .replace(/ಖರೀದಿಸು|ಖರೀದಿಸಿ|ಖರೀದಿಸಬೇಕು|ಆರ್ಡರ್ ಮಾಡು/g, "")
+        .replace(/ದಯವಿಟ್ಟು/g, "")
+        .replace(/^(का|की|के)\s+/g, "")
+        .replace(/\s+/g, " ")
+        .trim();
 
-  const crop = findCropByVoice(cropName);
+      const crop = findCropByVoice(cropName);
 
-  if (!crop) {
-    setSearch(cropName);
-    scrollToCrops();
-    return speak(voiceT("noCrop"));
-  }
+      if (!crop) {
+        setSearch(cropName);
+        scrollToCrops();
+        return speak(voiceT("noCrop"));
+      }
 
-  return beginVoicePurchase(crop, quantity);
-}
-    // Search commands
+      return beginVoicePurchase(crop, quantity);
+    }
+
     const searchPatterns = [
       /^(?:can you\s+)?(?:search for|search|find|find me|show me|look for)\s+(.+)$/,
       /^i want\s+(.+)$/,
@@ -906,7 +1421,6 @@ const purchasePatterns = [
       }
     }
 
-    // Also recognize a crop name spoken by itself.
     if (!searchTerm) {
       const matchingCrop = crops
         .map((crop) => ({
@@ -914,21 +1428,11 @@ const purchasePatterns = [
           names: getCropVoiceNames(crop),
         }))
         .filter(({ names }) =>
-          names.some(
-            (name) =>
-              command === name ||
-              command.includes(name)
-          )
+          names.some((name) => command === name || command.includes(name))
         )
         .sort((a, b) => {
-          const aLength = Math.max(
-            ...a.names.map((name) => name.length)
-          );
-
-          const bLength = Math.max(
-            ...b.names.map((name) => name.length)
-          );
-
+          const aLength = Math.max(...a.names.map((name) => name.length));
+          const bLength = Math.max(...b.names.map((name) => name.length));
           return bLength - aLength;
         })[0];
 
@@ -944,111 +1448,96 @@ const purchasePatterns = [
       setSearch(term);
       scrollToCrops();
 
-      const response = isHindi
-        ? `${term} खोज रही हूँ।`
-        : isKannada
-        ? `${term} ಹುಡುಕುತ್ತಿದ್ದೇನೆ.`
-        : `${voiceT("searching")} ${term}.`;
+      const response =
+        appLanguage === "hi"
+          ? `${term} खोज रही हूँ।`
+          : appLanguage === "kn"
+          ? `${term} ಹುಡುಕುತ್ತಿದ್ದೇನೆ.`
+          : `${voiceT("searching")} ${term}.`;
 
       return speak(response);
-    }
-
-    // Dashboard
-    if (
-      command.includes("open dashboard") ||
-      command.includes("go to dashboard") ||
-      command === "dashboard" ||
-      command === "home" ||
-      command.includes("मुख्य पृष्ठ") ||
-      command.includes("ಡ್ಯಾಶ್‌ಬೋರ್ಡ್")
-    ) {
-      scrollToTop();
-      return speak(voiceT("dashboard"));
     }
 
     return speak(voiceT("notUnderstood"));
   };
 
-  
-const startVoiceAssistant = async () => {
-  if (listening || processingOrder) return;
+  const startVoiceAssistant = async () => {
+    if (listening || processingOrder) return;
 
-  if ("speechSynthesis" in window) {
-    window.speechSynthesis.cancel();
-  }
+    if ("speechSynthesis" in window) {
+      window.speechSynthesis.cancel();
+    }
 
-  // Browser speech recognition (website)
-  const SpeechRecognitionAPI =
-    window.SpeechRecognition || window.webkitSpeechRecognition;
+    const SpeechRecognitionAPI =
+      window.SpeechRecognition || window.webkitSpeechRecognition;
 
-  if (!SpeechRecognitionAPI) {
-    speak(voiceT("voiceUnavailable"));
-    return;
-  }
+    if (!SpeechRecognitionAPI) {
+      speak(voiceT("voiceUnavailable"));
+      return;
+    }
 
-  const recognition = new SpeechRecognitionAPI();
-  recognitionRef.current = recognition;
-  recognition.lang = language;
-  recognition.continuous = false;
-  recognition.interimResults = false;
-  recognition.maxAlternatives = 1;
+    const recognition = new SpeechRecognitionAPI();
+    recognitionRef.current = recognition;
+    recognition.lang = language;
+    recognition.continuous = false;
+    recognition.interimResults = false;
+    recognition.maxAlternatives = 1;
 
-  recognition.onstart = () => {
-    setListening(true);
-    setVoiceMessage(voiceT("listening"));
-  };
+    recognition.onstart = () => {
+      setListening(true);
+      setVoiceMessage(voiceT("listening"));
+    };
 
-  recognition.onresult = (event) => {
-    const spokenText =
-      event.results[event.resultIndex]?.[0]?.transcript?.trim() || "";
+    recognition.onresult = (event) => {
+      const spokenText =
+        event.results[event.resultIndex]?.[0]?.transcript?.trim() || "";
 
-    if (spokenText) handleVoiceCommand(spokenText);
-    else speak(voiceT("noSpeech"));
-  };
+      if (spokenText) handleVoiceCommand(spokenText);
+      else speak(voiceT("noSpeech"));
+    };
 
-  recognition.onerror = (event) => {
-    console.error("Voice recognition error:", event.error);
-    setListening(false);
+    recognition.onerror = (event) => {
+      console.error("Voice recognition error:", event.error);
+      setListening(false);
 
-    if (
-      event.error === "not-allowed" ||
-      event.error === "service-not-allowed"
-    ) {
-      speak(voiceT("micDenied"));
-    } else if (event.error === "no-speech") {
-      speak(voiceT("noSpeech"));
-    } else {
+      if (
+        event.error === "not-allowed" ||
+        event.error === "service-not-allowed"
+      ) {
+        speak(voiceT("micDenied"));
+      } else if (event.error === "no-speech") {
+        speak(voiceT("noSpeech"));
+      } else {
+        speak(voiceT("notUnderstood"));
+      }
+    };
+
+    recognition.onend = () => setListening(false);
+
+    try {
+      recognition.start();
+    } catch (error) {
+      console.error("Unable to start recognition:", error);
+      setListening(false);
       speak(voiceT("notUnderstood"));
     }
   };
 
-  recognition.onend = () => setListening(false);
+  const logout = () => {
+    if ("speechSynthesis" in window) {
+      window.speechSynthesis.cancel();
+    }
 
-  try {
-    recognition.start();
-  } catch (error) {
-    console.error("Unable to start recognition:", error);
-    setListening(false);
-    speak(voiceT("notUnderstood"));
-  }
-};
+    sessionStorage.clear();
 
+    localStorage.removeItem("userEmail");
+    localStorage.removeItem("userName");
+    localStorage.removeItem("userRole");
+    localStorage.removeItem("email");
+    localStorage.removeItem("name");
 
-   const logout = () => {
-  if ("speechSynthesis" in window) {
-    window.speechSynthesis.cancel();
-  }
-
-  sessionStorage.clear();
-
-  localStorage.removeItem("userEmail");
-  localStorage.removeItem("userName");
-  localStorage.removeItem("userRole");
-  localStorage.removeItem("email");
-  localStorage.removeItem("name");
-
-  navigate("/login");
-};
+    navigate("/login");
+  };
 
   const filtered = crops.filter((crop) =>
     normalizeText(crop.crop_name).includes(normalizeText(search))
@@ -1069,23 +1558,6 @@ const startVoiceAssistant = async () => {
     </div>
   );
 
-  const getImageUrl = (imageUrl) => {
-  if (!imageUrl) return "";
-
-  // If the image already has a complete URL
-  if (imageUrl.startsWith("http")) {
-    return imageUrl;
-  }
-
-  const baseURL =
-    import.meta.env.VITE_API_URL ||
-    "https://farmconnect-ai-gkhb.onrender.com";
-
-  // Normalize image path
-  const cleanPath = imageUrl.replace(/\\/g, "/");
-
-  return `${baseURL}/${cleanPath.replace(/^\/+/, "")}`;
-};
   const renderCheckout = () => {
     if (checkoutStep === 0) return null;
 
@@ -1095,36 +1567,36 @@ const startVoiceAssistant = async () => {
           <div className="bg-white rounded-3xl shadow-lg border border-green-100 p-8 text-center">
             <CheckCircle size={64} className="text-green-600 mx-auto" />
             <h2 className="text-3xl font-bold text-gray-800 mt-4">
-              Order placed successfully!
+              {T("orderSuccessTitle")}
             </h2>
             <p className="text-gray-600 mt-2">
-              Your order has been saved. You can track its progress in My Orders.
+              {T("orderSuccessDescription")}
             </p>
 
             {lastOrder && (
               <div className="mt-6 text-left bg-green-50 rounded-2xl p-5 space-y-2">
                 {lastOrder.id && (
                   <p>
-                    <strong>Order ID:</strong> {lastOrder.id}
+                    <strong>{T("orderId")}:</strong> {lastOrder.id}
                   </p>
                 )}
                 <p>
-                  <strong>Crop:</strong> {lastOrder.crop_name}
+                  <strong>{T("crop")}:</strong> {cropDisplayName(selectedCrop) || lastOrder.crop_name}
                 </p>
                 <p>
-                  <strong>Quantity:</strong> {lastOrder.quantity} Kg
+                  <strong>{T("quantity")}:</strong> {lastOrder.quantity} Kg
                 </p>
                 <p>
-                  <strong>Total:</strong> ₹{lastOrder.total.toFixed(2)}
+                  <strong>{T("total")}:</strong> ₹{lastOrder.total.toFixed(2)}
                 </p>
                 <p>
-                  <strong>Payment:</strong> Cash on Delivery
+                  <strong>{T("payment")}:</strong> {T("cod")}
                 </p>
                 <p>
-                  <strong>Payment status:</strong> Pending
+                  <strong>{T("paymentStatus")}:</strong> {T("pending")}
                 </p>
                 <p>
-                  <strong>Delivery address:</strong>
+                  <strong>{T("deliveryAddressLabel")}:</strong>
                 </p>
                 <p className="whitespace-pre-line text-gray-700">
                   {lastOrder.delivery_address}
@@ -1140,13 +1612,13 @@ const startVoiceAssistant = async () => {
                 }}
                 className="rounded-xl bg-green-600 hover:bg-green-700 text-white font-semibold px-6 py-3"
               >
-                Continue Shopping
+                {T("continueShopping")}
               </button>
               <button
                 onClick={() => navigate("/buyer-orders")}
                 className="rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold px-6 py-3"
               >
-                Track Order
+                {T("trackOrder")}
               </button>
             </div>
           </div>
@@ -1161,27 +1633,29 @@ const startVoiceAssistant = async () => {
           className="flex items-center gap-2 text-green-700 hover:text-green-900 font-semibold mb-6"
         >
           <ArrowLeft size={18} />
-          Back to marketplace
+          {T("backMarketplace")}
         </button>
 
         <div className="bg-white rounded-3xl shadow-lg border border-gray-100 p-6 md:p-8">
           <div className="flex flex-wrap gap-2 mb-8">
-            {["Select quantity", "Delivery address", "Review & payment"].map(
-              (step, index) => (
-                <div
-                  key={step}
-                  className={`px-3 py-2 rounded-full text-sm font-semibold ${
-                    checkoutStep === index + 1
-                      ? "bg-green-700 text-white"
-                      : checkoutStep > index + 1
-                      ? "bg-green-100 text-green-800"
-                      : "bg-gray-100 text-gray-500"
-                  }`}
-                >
-                  {index + 1}. {step}
-                </div>
-              )
-            )}
+            {[
+              T("selectQuantity"),
+              T("deliveryAddress"),
+              T("reviewPayment"),
+            ].map((step, index) => (
+              <div
+                key={index}
+                className={`px-3 py-2 rounded-full text-sm font-semibold ${
+                  checkoutStep === index + 1
+                    ? "bg-green-700 text-white"
+                    : checkoutStep > index + 1
+                    ? "bg-green-100 text-green-800"
+                    : "bg-gray-100 text-gray-500"
+                }`}
+              >
+                {index + 1}. {step}
+              </div>
+            ))}
           </div>
 
           {checkoutError && (
@@ -1194,15 +1668,17 @@ const startVoiceAssistant = async () => {
             <div className="space-y-6">
               <StepHeader
                 number="1"
-                title="Select quantity"
-                description="Choose how many kilograms you want to purchase."
+                title={T("selectQuantityTitle")}
+                description={T("selectQuantityDescription")}
               />
 
               {selectedCrop && (
                 <div className="flex gap-4 bg-gray-50 rounded-2xl p-4">
-                  {selectedCrop.image_url ? (
+                  {selectedCrop.image_url || selectedCrop.image ? (
                     <img
-                      src={getImageUrl(selectedCrop.image_url)}
+                      src={getImageUrl(
+                        selectedCrop.image_url || selectedCrop.image
+                      )}
                       alt={selectedCrop.crop_name}
                       className="w-24 h-24 object-cover rounded-xl"
                     />
@@ -1214,19 +1690,19 @@ const startVoiceAssistant = async () => {
 
                   <div className="flex-1">
                     <h3 className="text-xl font-bold text-gray-800">
-                      {selectedCrop.crop_name}
+                      {cropDisplayName(selectedCrop)}
                     </h3>
                     <p className="text-gray-500 text-sm mt-1">
-                      Farmer:{" "}
+                      {T("farmer")}:{" "}
                       {selectedCrop.farmer_name ||
                         selectedCrop.farmer_email ||
-                        "Local Farmer"}
+                        T("localFarmer")}
                     </p>
                     <p className="text-green-700 font-bold mt-2">
                       ₹{Number(selectedCrop.price).toFixed(2)} / Kg
                     </p>
                     <p className="text-sm text-gray-500">
-                      Stock available: {selectedCrop.quantity} Kg
+                      {T("available")}: {selectedCrop.quantity} Kg
                     </p>
                   </div>
                 </div>
@@ -1234,7 +1710,7 @@ const startVoiceAssistant = async () => {
 
               <div>
                 <label className="block text-sm font-semibold text-gray-700 mb-2">
-                  Quantity in kilograms *
+                  {T("quantityKg")}
                 </label>
                 <input
                   type="number"
@@ -1251,12 +1727,11 @@ const startVoiceAssistant = async () => {
               </div>
 
               <div className="bg-green-50 rounded-xl p-4 flex justify-between items-center">
-                <span className="text-gray-700 font-medium">Estimated total</span>
+                <span className="text-gray-700 font-medium">
+                  {T("estimatedTotal")}
+                </span>
                 <span className="text-2xl font-bold text-green-800">
-                  {(
-                    Number(selectedCrop?.price || 0) *
-                    Number(selectedQuantity || 0)
-                  ).toFixed(2)}
+                  ₹{subtotal.toFixed(2)}
                 </span>
               </div>
 
@@ -1264,7 +1739,7 @@ const startVoiceAssistant = async () => {
                 onClick={continueToAddress}
                 className="w-full bg-green-700 hover:bg-green-800 text-white rounded-xl py-3 font-semibold"
               >
-                Continue to Delivery Address
+                {T("continueAddress")}
               </button>
             </div>
           )}
@@ -1273,27 +1748,27 @@ const startVoiceAssistant = async () => {
             <div className="space-y-6">
               <StepHeader
                 number="2"
-                title="Enter delivery address"
-                description="Provide the address where the farmer should deliver your order."
+                title={T("enterAddress")}
+                description={T("addressDescription")}
               />
 
               <div className="grid md:grid-cols-2 gap-4">
                 <div>
                   <label className="block text-sm font-semibold text-gray-700 mb-2">
-                    Full name *
+                    {T("fullName")}
                   </label>
                   <input
                     value={address.full_name}
                     onChange={(e) => updateAddress("full_name", e.target.value)}
                     autoComplete="name"
                     className="w-full border border-gray-300 rounded-xl px-4 py-3"
-                    placeholder="Enter full name"
+                    placeholder={T("enterFullName")}
                   />
                 </div>
 
                 <div>
                   <label className="block text-sm font-semibold text-gray-700 mb-2">
-                    Phone number *
+                    {T("phone")}
                   </label>
                   <input
                     type="tel"
@@ -1301,65 +1776,65 @@ const startVoiceAssistant = async () => {
                     onChange={(e) => updateAddress("phone", e.target.value)}
                     autoComplete="tel"
                     className="w-full border border-gray-300 rounded-xl px-4 py-3"
-                    placeholder="Enter phone number"
+                    placeholder={T("enterPhone")}
                   />
                 </div>
 
                 <div>
                   <label className="block text-sm font-semibold text-gray-700 mb-2">
-                    House / Flat number *
+                    {T("house")}
                   </label>
                   <input
                     value={address.house}
                     onChange={(e) => updateAddress("house", e.target.value)}
                     autoComplete="address-line1"
                     className="w-full border border-gray-300 rounded-xl px-4 py-3"
-                    placeholder="House or flat number"
+                    placeholder={T("housePlaceholder")}
                   />
                 </div>
 
                 <div>
                   <label className="block text-sm font-semibold text-gray-700 mb-2">
-                    Street / Area *
+                    {T("street")}
                   </label>
                   <input
                     value={address.street}
                     onChange={(e) => updateAddress("street", e.target.value)}
                     autoComplete="address-line2"
                     className="w-full border border-gray-300 rounded-xl px-4 py-3"
-                    placeholder="Street or area"
+                    placeholder={T("streetPlaceholder")}
                   />
                 </div>
 
                 <div>
                   <label className="block text-sm font-semibold text-gray-700 mb-2">
-                    City *
+                    {T("city")}
                   </label>
                   <input
                     value={address.city}
                     onChange={(e) => updateAddress("city", e.target.value)}
                     autoComplete="address-level2"
                     className="w-full border border-gray-300 rounded-xl px-4 py-3"
-                    placeholder="City"
+                    placeholder={T("city").replace(" *", "")}
                   />
                 </div>
 
                 <div>
                   <label className="block text-sm font-semibold text-gray-700 mb-2">
-                    State *
+                    {T("state")}
                   </label>
                   <input
                     value={address.state}
                     onChange={(e) => updateAddress("state", e.target.value)}
                     autoComplete="address-level1"
                     className="w-full border border-gray-300 rounded-xl px-4 py-3"
-                    placeholder="State"
+                    placeholder={T("state").replace(" *", "")}
                   />
                 </div>
 
                 <div>
                   <label className="block text-sm font-semibold text-gray-700 mb-2">
-                    PIN code *
+                    {T("pincode")}
                   </label>
                   <input
                     inputMode="numeric"
@@ -1373,21 +1848,23 @@ const startVoiceAssistant = async () => {
                     }
                     autoComplete="postal-code"
                     className="w-full border border-gray-300 rounded-xl px-4 py-3"
-                    placeholder="6-digit PIN code"
+                    placeholder={T("pincodePlaceholder")}
                   />
                 </div>
               </div>
 
               <div>
                 <label className="block text-sm font-semibold text-gray-700 mb-2">
-                  Delivery instructions (optional)
+                  {T("instructions")}
                 </label>
                 <textarea
                   rows={3}
                   value={address.instructions}
-                  onChange={(e) => updateAddress("instructions", e.target.value)}
+                  onChange={(e) =>
+                    updateAddress("instructions", e.target.value)
+                  }
                   className="w-full border border-gray-300 rounded-xl px-4 py-3"
-                  placeholder="Landmark or instructions for delivery"
+                  placeholder={T("instructionsPlaceholder")}
                 />
               </div>
 
@@ -1399,13 +1876,13 @@ const startVoiceAssistant = async () => {
                   }}
                   className="sm:w-1/3 border border-gray-300 rounded-xl py-3 font-semibold text-gray-700"
                 >
-                  Back
+                  {T("back")}
                 </button>
                 <button
                   onClick={continueToReview}
                   className="flex-1 bg-green-700 hover:bg-green-800 text-white rounded-xl py-3 font-semibold"
                 >
-                  Review Order
+                  {T("reviewOrder")}
                 </button>
               </div>
             </div>
@@ -1415,31 +1892,37 @@ const startVoiceAssistant = async () => {
             <div className="space-y-6">
               <StepHeader
                 number="3"
-                title="Review order and total"
-                description="Verify your order, delivery address and payment method before placing it."
+                title={T("reviewTitle")}
+                description={T("reviewDescription")}
               />
 
               <div className="border border-gray-200 rounded-2xl overflow-hidden">
                 <div className="bg-gray-50 p-4 font-bold text-gray-800">
-                  Order summary
+                  {T("orderSummary")}
                 </div>
                 <div className="p-5 space-y-3">
                   <div className="flex justify-between gap-4">
-                    <span className="text-gray-600">Crop</span>
+                    <span className="text-gray-600">{T("crop")}</span>
                     <span className="font-semibold text-right">
-                      {selectedCrop?.crop_name}
+                      {cropDisplayName(selectedCrop)}
                     </span>
                   </div>
                   <div className="flex justify-between gap-4">
-                    <span className="text-gray-600">Quantity</span>
-                    <span className="font-semibold">{selectedQuantity} Kg</span>
+                    <span className="text-gray-600">{T("quantity")}</span>
+                    <span className="font-semibold">
+                      {selectedQuantity} Kg
+                    </span>
                   </div>
                   <div className="flex justify-between gap-4">
-                    <span className="text-gray-600">Price per Kg</span>
-                    <span>₹{Number(selectedCrop?.price || 0).toFixed(2)}</span>
+                    <span className="text-gray-600">{T("pricePerKg")}</span>
+                    <span>
+                      ₹{Number(selectedCrop?.price || 0).toFixed(2)}
+                    </span>
                   </div>
                   <div className="border-t pt-3 flex justify-between gap-4">
-                    <span className="font-bold text-gray-800">Total</span>
+                    <span className="font-bold text-gray-800">
+                      {T("total")}
+                    </span>
                     <span className="text-2xl font-bold text-green-800">
                       ₹{subtotal.toFixed(2)}
                     </span>
@@ -1451,7 +1934,9 @@ const startVoiceAssistant = async () => {
                 <div className="flex gap-3 items-start">
                   <MapPin className="text-green-700 mt-1" size={22} />
                   <div className="flex-1">
-                    <h3 className="font-bold text-gray-800">Delivery address</h3>
+                    <h3 className="font-bold text-gray-800">
+                      {T("deliveryAddressLabel")}
+                    </h3>
                     <p className="mt-2 font-semibold">{address.full_name}</p>
                     <p className="text-gray-600">{address.phone}</p>
                     <p className="text-gray-600 mt-1 whitespace-pre-line">
@@ -1464,7 +1949,7 @@ const startVoiceAssistant = async () => {
                       }}
                       className="text-green-700 font-semibold text-sm mt-3 hover:underline"
                     >
-                      Edit address
+                      {T("editAddress")}
                     </button>
                   </div>
                 </div>
@@ -1474,12 +1959,14 @@ const startVoiceAssistant = async () => {
                 <div className="flex items-start gap-3">
                   <CreditCard className="text-green-700 mt-1" size={23} />
                   <div>
-                    <h3 className="font-bold text-gray-800">Payment method</h3>
+                    <h3 className="font-bold text-gray-800">
+                      {T("paymentMethod")}
+                    </h3>
                     <p className="font-semibold text-green-800 mt-1">
-                      Cash on Delivery (COD)
+                      {T("cod")}
                     </p>
                     <p className="text-sm text-gray-600 mt-1">
-                      Payment status: Pending. Pay when your order is delivered.
+                      {T("paymentPending")}
                     </p>
                   </div>
                 </div>
@@ -1494,14 +1981,14 @@ const startVoiceAssistant = async () => {
                   disabled={processingOrder}
                   className="sm:w-1/3 border border-gray-300 rounded-xl py-3 font-semibold text-gray-700 disabled:opacity-50"
                 >
-                  Back
+                  {T("back")}
                 </button>
                 <button
                   onClick={placeOrder}
                   disabled={processingOrder}
                   className="flex-1 bg-green-700 hover:bg-green-800 text-white rounded-xl py-3 font-semibold disabled:opacity-50"
                 >
-                  {processingOrder ? "Placing Order..." : "Place Order"}
+                  {processingOrder ? T("placingOrder") : T("placeOrder")}
                 </button>
               </div>
             </div>
@@ -1520,7 +2007,7 @@ const startVoiceAssistant = async () => {
               <div>
                 <h1 className="text-3xl font-bold">🌾 FarmConnect AI</h1>
                 <p className="text-green-100 mt-1">
-                  Secure checkout for {buyerName}
+                  {T("secureCheckout")} {buyerName}
                 </p>
               </div>
               <button
@@ -1528,7 +2015,7 @@ const startVoiceAssistant = async () => {
                 className="bg-white text-green-700 px-5 py-2.5 rounded-xl font-semibold flex items-center gap-2"
               >
                 <ShoppingCart size={19} />
-                My Orders ({ordersCount})
+                {T("myOrders")} ({ordersCount})
               </button>
             </div>
           </div>
@@ -1542,7 +2029,7 @@ const startVoiceAssistant = async () => {
               <div>
                 <h1 className="text-3xl font-bold">🌾 FarmConnect AI</h1>
                 <p className="text-green-100 mt-1">
-                  {uiT("welcomeBack") || "Welcome Back"},{" "}
+                  {T("welcomeBack")},{" "}
                   <span className="font-bold">{buyerName}</span> 👋
                 </p>
               </div>
@@ -1553,7 +2040,7 @@ const startVoiceAssistant = async () => {
                   className="bg-white text-green-700 px-5 py-2.5 rounded-xl font-semibold flex items-center gap-2"
                 >
                   <ShoppingCart size={19} />
-                  {uiT("myOrders") || "My Orders"}
+                  {T("myOrders")}
                 </button>
 
                 <button
@@ -1561,21 +2048,23 @@ const startVoiceAssistant = async () => {
                   className="bg-white text-green-700 px-5 py-2.5 rounded-xl font-semibold flex items-center gap-2"
                 >
                   <User size={19} />
-                  {uiT("profile") || "Profile"}
+                  {T("profile")}
                 </button>
+
                 <button
-  onClick={() => navigate("/help-support")}
-  className="bg-white text-green-700 px-5 py-2.5 rounded-xl font-semibold flex items-center gap-2"
->
-  <CircleHelp size={19} />
-  Help & Support
-</button>
+                  onClick={() => navigate("/help-support")}
+                  className="bg-white text-green-700 px-5 py-2.5 rounded-xl font-semibold flex items-center gap-2"
+                >
+                  <CircleHelp size={19} />
+                  {T("helpSupport")}
+                </button>
+
                 <button
                   onClick={logout}
                   className="bg-red-500 hover:bg-red-600 px-5 py-2.5 rounded-xl font-semibold flex items-center gap-2"
                 >
                   <LogOut size={19} />
-                  {uiT("logout") || "Logout"}
+                  {T("logout")}
                 </button>
               </div>
             </div>
@@ -1584,14 +2073,13 @@ const startVoiceAssistant = async () => {
           <div className="max-w-7xl mx-auto px-6 lg:px-10 mt-8">
             <div className="bg-gradient-to-r from-green-500 to-green-700 rounded-3xl text-white p-8 lg:p-10 shadow-xl">
               <p className="text-green-100 font-semibold mb-2">
-                {uiT("directFarmMarket") || "DIRECT FARM MARKET"}
+                {T("directFarmMarket")}
               </p>
               <h2 className="text-3xl lg:text-4xl font-bold">
-                {uiT("buyFreshCrops") || "Buy Fresh Crops Directly From Farmers"} 🌾
+                {T("buyFreshCrops")} 🌾
               </h2>
               <p className="mt-4 text-green-100 text-lg max-w-2xl">
-                {uiT("discoverCrops") ||
-                  "Discover fresh agricultural products, connect directly with farmers and place your order easily."}
+                {T("discoverCrops")}
               </p>
             </div>
           </div>
@@ -1604,10 +2092,10 @@ const startVoiceAssistant = async () => {
                 </div>
                 <div>
                   <h2 className="text-xl font-bold text-gray-800">
-                    {uiT("voiceAssistant") || "Buyer Voice Assistant"}
+                    {T("voiceAssistant")}
                   </h2>
                   <p className="text-gray-500 text-sm">
-                    {uiT("voiceDescription") || "Talk in English, Hindi, or Kannada."}
+                    {T("voiceDescription")}
                   </p>
                 </div>
               </div>
@@ -1615,7 +2103,7 @@ const startVoiceAssistant = async () => {
               <div className="flex flex-col md:flex-row gap-4 md:items-end">
                 <div className="flex-1">
                   <label className="block text-sm font-semibold text-gray-700 mb-2">
-                    {uiT("chooseLanguage") || "Choose your language"}
+                    {T("chooseLanguage")}
                   </label>
                   <select
                     value={appLanguage}
@@ -1639,9 +2127,7 @@ const startVoiceAssistant = async () => {
                   } disabled:opacity-50`}
                 >
                   {listening ? <MicOff size={20} /> : <Mic size={20} />}
-                  {listening
-                    ? uiT("listening") || "Listening..."
-                    : uiT("speakCommand") || "Speak Command"}
+                  {listening ? T("listening") : T("speakCommand")}
                 </button>
               </div>
 
@@ -1650,26 +2136,22 @@ const startVoiceAssistant = async () => {
                   <Volume2 size={20} className="text-green-700 mt-1 shrink-0" />
                   <div>
                     <p className="text-sm font-semibold text-green-800">
-                      {uiT("assistant") || "Assistant"}
+                      {T("assistant")}
                     </p>
                     <p className="text-gray-700 mt-1">{voiceMessage}</p>
                     {voiceText && (
                       <p className="text-sm text-gray-500 mt-2">
-                        {uiT("recognized") || "Recognized"}: {voiceText}
+                        {T("recognized")}: {voiceText}
                       </p>
                     )}
                   </div>
                 </div>
               </div>
 
-              <p className="text-sm text-gray-500 mt-4">
-                {uiT("helpCommand") ||
-                  'Try: "Help", "Show available crops", "Find tomatoes", "Buy 5 kg tomatoes", "Show my orders", or "Check weather".'}
-              </p>
+              <p className="text-sm text-gray-500 mt-4">{T("help")}</p>
             </div>
           </div>
 
-          {/* Dashboard cards */}
           <div className="max-w-7xl mx-auto px-6 lg:px-10 mt-8">
             <div className="grid md:grid-cols-3 gap-6">
               <button
@@ -1678,13 +2160,13 @@ const startVoiceAssistant = async () => {
               >
                 <Package size={40} className="text-green-600" />
                 <h3 className="text-lg font-semibold mt-4">
-                  {uiT("availableProducts") || "Available Products"}
+                  {T("availableProducts")}
                 </h3>
                 <p className="text-4xl font-bold text-green-700 mt-2">
                   {crops.length}
                 </p>
                 <p className="text-gray-500 text-sm mt-1">
-                  {uiT("freshCrops") || "Fresh crops from farmers"}
+                  {T("freshCrops")}
                 </p>
               </button>
 
@@ -1694,13 +2176,13 @@ const startVoiceAssistant = async () => {
               >
                 <ShoppingCart size={40} className="text-blue-600" />
                 <h3 className="text-lg font-semibold mt-4">
-                  {uiT("myOrders") || "My Orders"}
+                  {T("myOrders")}
                 </h3>
                 <p className="text-4xl font-bold text-blue-700 mt-2">
                   {ordersCount}
                 </p>
                 <p className="text-gray-500 text-sm mt-1">
-                  {uiT("trackPurchases") || "Track your purchases"}
+                  {T("trackPurchases")}
                 </p>
               </button>
 
@@ -1710,7 +2192,7 @@ const startVoiceAssistant = async () => {
               >
                 <Sun size={40} className="text-yellow-500" />
                 <h3 className="text-lg font-semibold mt-4">
-                  {uiT("weather") || "Weather"}
+                  {T("weather")}
                 </h3>
                 <p className="text-4xl font-bold text-orange-500 mt-2">
                   {weatherLoading
@@ -1720,7 +2202,7 @@ const startVoiceAssistant = async () => {
                     : "--°C"}
                 </p>
                 <p className="text-gray-700 text-sm mt-1 capitalize">
-                  {weather?.weather || weatherError || "Current weather"}
+                  {weatherDescription || weatherError || T("currentWeather")}
                 </p>
                 {weather?.city && (
                   <p className="text-gray-500 text-sm mt-1 flex items-center gap-1">
@@ -1730,42 +2212,41 @@ const startVoiceAssistant = async () => {
                 )}
                 {weather && (
                   <p className="text-gray-500 text-sm mt-1">
-                    Humidity: {weather.humidity}% · Wind: {weather.wind_speed} m/s
+                    {T("humidityLabel")}: {weather.humidity}% ·{" "}
+                    {T("windLabel")}: {weather.wind_speed} m/s
                   </p>
                 )}
               </button>
             </div>
           </div>
-          {/* MY SUPPORT REQUESTS */}
-<div className="max-w-7xl mx-auto px-6 lg:px-10 mt-8">
-  <div className="bg-white rounded-2xl shadow-lg border border-blue-100 p-6">
-    <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-      <div className="flex items-start gap-4">
-        <div className="bg-blue-50 p-3 rounded-xl">
-          <MessageCircle className="text-blue-700" size={28} />
-        </div>
 
-        <div>
-          <h2 className="text-xl font-bold text-gray-800">
-            My Support Requests
-          </h2>
+          <div className="max-w-7xl mx-auto px-6 lg:px-10 mt-8">
+            <div className="bg-white rounded-2xl shadow-lg border border-blue-100 p-6">
+              <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+                <div className="flex items-start gap-4">
+                  <div className="bg-blue-50 p-3 rounded-xl">
+                    <MessageCircle className="text-blue-700" size={28} />
+                  </div>
+                  <div>
+                    <h2 className="text-xl font-bold text-gray-800">
+                      {T("supportRequests")}
+                    </h2>
+                    <p className="text-gray-500 text-sm mt-1">
+                      {T("supportDescription")}
+                    </p>
+                  </div>
+                </div>
 
-          <p className="text-gray-500 text-sm mt-1">
-            Track your submitted requests and check their latest status.
-          </p>
-        </div>
-      </div>
+                <button
+                  onClick={() => navigate("/my-support-requests")}
+                  className="w-full sm:w-auto bg-blue-700 hover:bg-blue-800 text-white px-6 py-3 rounded-xl font-semibold transition"
+                >
+                  {T("viewRequests")} →
+                </button>
+              </div>
+            </div>
+          </div>
 
-      <button
-        onClick={() => navigate("/my-support-requests")}
-        className="w-full sm:w-auto bg-blue-700 hover:bg-blue-800 text-white px-6 py-3 rounded-xl font-semibold transition"
-      >
-        View My Requests →
-      </button>
-    </div>
-  </div>
-</div>
-          {/* Find Nearby Crops */}
           <div className="max-w-7xl mx-auto px-6 lg:px-10 mt-8">
             <div className="bg-white rounded-2xl shadow-lg border border-green-100 p-6 md:p-8">
               <div className="flex items-center gap-3 mb-5">
@@ -1774,10 +2255,10 @@ const startVoiceAssistant = async () => {
                 </div>
                 <div>
                   <h2 className="text-xl font-bold text-gray-800">
-                    Find Nearby Crops
+                    {T("nearbyTitle")}
                   </h2>
                   <p className="text-sm text-gray-500">
-                    Discover available crops near your current location.
+                    {T("nearbyDescription")}
                   </p>
                 </div>
               </div>
@@ -1785,7 +2266,7 @@ const startVoiceAssistant = async () => {
               <div className="flex flex-col sm:flex-row gap-3">
                 <div className="flex-1">
                   <label className="block text-sm font-semibold text-gray-700 mb-2">
-                    Search radius
+                    {T("searchRadius")}
                   </label>
                   <select
                     value={nearbyRadius}
@@ -1793,10 +2274,11 @@ const startVoiceAssistant = async () => {
                     className="w-full border border-gray-200 rounded-xl px-4 py-3 bg-white"
                     disabled={nearbyLoading}
                   >
-                    <option value="5">Within 5 km</option>
-                    <option value="10">Within 10 km</option>
-                    <option value="25">Within 25 km</option>
-                    <option value="50">Within 50 km</option>
+                    {[5, 10, 25, 50].map((radius) => (
+                      <option key={radius} value={radius}>
+                        {T("within")} {radius} km
+                      </option>
+                    ))}
                   </select>
                 </div>
 
@@ -1807,14 +2289,14 @@ const startVoiceAssistant = async () => {
                     className="w-full sm:w-auto bg-green-700 hover:bg-green-800 text-white px-6 py-3 rounded-xl font-semibold flex items-center justify-center gap-2 disabled:opacity-50"
                   >
                     <MapPin size={18} />
-                    {nearbyLoading ? "Finding Crops..." : "Use My Location"}
+                    {nearbyLoading ? T("findingCrops") : T("useLocation")}
                   </button>
                 </div>
               </div>
 
               {buyerLocation && (
                 <p className="text-xs text-gray-500 mt-3">
-                  Your location: {buyerLocation.latitude.toFixed(5)},{" "}
+                  {T("yourLocation")}: {buyerLocation.latitude.toFixed(5)},{" "}
                   {buyerLocation.longitude.toFixed(5)}
                 </p>
               )}
@@ -1827,16 +2309,15 @@ const startVoiceAssistant = async () => {
 
               {nearbySearched && nearbyCrops.length === 0 && !nearbyError && (
                 <div className="mt-5 bg-yellow-50 border border-yellow-200 rounded-xl p-4 text-yellow-800">
-                  No crops with saved locations were found within{" "}
-                  {nearbyRadius} km. Try a larger radius or check whether farmers
-                  have saved their crop locations.
+                  {T("noNearbyCrops")} {nearbyRadius} km.{" "}
+                  {T("tryLargerRadius")}
                 </div>
               )}
 
               {nearbyCrops.length > 0 && (
                 <div className="mt-6">
                   <h3 className="font-bold text-gray-800 mb-4">
-                    Nearby crops ({nearbyCrops.length})
+                    {T("nearbyCrops")} ({nearbyCrops.length})
                   </h3>
 
                   <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-5">
@@ -1859,19 +2340,19 @@ const startVoiceAssistant = async () => {
 
                         <div className="p-5">
                           <h4 className="text-lg font-bold text-gray-800">
-                            {crop.crop_name}
+                            {cropDisplayName(crop)}
                           </h4>
 
                           <p className="text-sm text-gray-500 mt-1">
-                            Farmer:{" "}
+                            {T("farmer")}:{" "}
                             {crop.farmer_name ||
                               crop.farmer_email ||
-                              "Local Farmer"}
+                              T("localFarmer")}
                           </p>
 
                           <div className="mt-3 flex items-center gap-2 text-sm text-blue-700">
                             <MapPin size={16} />
-                            {Number(crop.distance_km).toFixed(2)} km away
+                            {Number(crop.distance_km).toFixed(2)} km {T("away")}
                           </div>
 
                           <p className="text-xl font-bold text-green-700 mt-3">
@@ -1882,7 +2363,7 @@ const startVoiceAssistant = async () => {
                           </p>
 
                           <p className="text-sm text-gray-500 mt-1">
-                            Available: {crop.quantity} Kg
+                            {T("available")}: {crop.quantity} Kg
                           </p>
 
                           <button
@@ -1891,7 +2372,7 @@ const startVoiceAssistant = async () => {
                             className="mt-4 w-full bg-green-600 hover:bg-green-700 text-white py-3 rounded-xl font-semibold flex items-center justify-center gap-2 disabled:opacity-50"
                           >
                             <ShoppingCart size={18} />
-                            Buy Directly
+                            {T("buyDirectly")}
                           </button>
                         </div>
                       </div>
@@ -1902,7 +2383,6 @@ const startVoiceAssistant = async () => {
             </div>
           </div>
 
-          {/* All available crops */}
           <div
             id="buyer-crops-section"
             className="max-w-7xl mx-auto px-6 lg:px-10 mt-10 scroll-mt-6"
@@ -1910,22 +2390,25 @@ const startVoiceAssistant = async () => {
             <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-3 mb-6">
               <div>
                 <h2 className="text-3xl font-bold text-gray-800">
-                  {uiT("freshCrops") || "Fresh Crops"}
+                  {T("freshCrops")}
                 </h2>
                 <p className="text-gray-500 mt-1">
-                  {uiT("buyDirectly") || "Buy directly from farmers"}
+                  {T("buyDirectly")}
                 </p>
               </div>
               <p className="text-gray-500">
-                {filtered.length} {uiT("products") || "products"}
+                {filtered.length} {T("products")}
               </p>
             </div>
 
             <div className="relative max-w-md">
-              <Search className="absolute left-4 top-4 text-gray-400" size={20} />
+              <Search
+                className="absolute left-4 top-4 text-gray-400"
+                size={20}
+              />
               <input
                 type="text"
-                placeholder={uiT("searchCrops") || "Search crops..."}
+                placeholder={T("searchCrops")}
                 value={search}
                 onChange={(event) => setSearch(event.target.value)}
                 className="w-full border border-gray-200 bg-white rounded-xl py-3 pl-12 pr-4"
@@ -1938,17 +2421,17 @@ const startVoiceAssistant = async () => {
               <div className="bg-white rounded-2xl shadow-lg p-12 text-center">
                 <Package size={60} className="mx-auto text-gray-300" />
                 <h3 className="text-xl font-bold text-gray-700 mt-4">
-                  {uiT("noCrops") || "No crops found"}
+                  {T("noCrops")}
                 </h3>
                 <p className="text-gray-500 mt-2">
-                  {uiT("tryAnotherCrop") || "Try searching for another crop."}
+                  {T("tryAnotherCrop")}
                 </p>
                 {search && (
                   <button
                     onClick={() => setSearch("")}
                     className="mt-4 bg-green-600 hover:bg-green-700 text-white px-5 py-2 rounded-xl font-semibold"
                   >
-                    {uiT("showAllCrops") || "Show all crops"}
+                    {T("showAllCrops")}
                   </button>
                 )}
               </div>
@@ -1959,14 +2442,12 @@ const startVoiceAssistant = async () => {
                     key={crop.id}
                     className="bg-white rounded-2xl shadow-lg overflow-hidden hover:shadow-xl transition"
                   >
-                    
-{crop.image_url || crop.image ? (
-  <img
-    src={getImageUrl(crop.image_url || crop.image)}
-    alt={crop.crop_name}
-    className="w-full h-48 object-cover"
-  />
-
+                    {crop.image_url || crop.image ? (
+                      <img
+                        src={getImageUrl(crop.image_url || crop.image)}
+                        alt={crop.crop_name}
+                        className="w-full h-48 object-cover"
+                      />
                     ) : (
                       <div className="h-48 bg-green-50 flex items-center justify-center">
                         <Package size={60} className="text-green-300" />
@@ -1976,16 +2457,18 @@ const startVoiceAssistant = async () => {
                     <div className="p-6">
                       <div className="flex justify-between items-start gap-3">
                         <h3 className="text-xl font-bold text-gray-800">
-                          {crop.crop_name}
+                          {cropDisplayName(crop)}
                         </h3>
                         <span className="bg-green-100 text-green-700 text-xs font-semibold px-3 py-1 rounded-full">
-                          {uiT("fresh") || "Fresh"}
+                          {T("fresh")}
                         </span>
                       </div>
 
                       <p className="text-gray-500 mt-2">
-                        {uiT("farmer") || "Farmer"}:{" "}
-                        {crop.farmer_name || crop.farmer_email || "Local Farmer"}
+                        {T("farmer")}:{" "}
+                        {crop.farmer_name ||
+                          crop.farmer_email ||
+                          T("localFarmer")}
                       </p>
 
                       <p className="text-2xl font-bold text-green-700 mt-4">
@@ -1996,7 +2479,7 @@ const startVoiceAssistant = async () => {
                       </p>
 
                       <p className="text-sm text-gray-500 mt-2">
-                        {uiT("available") || "Available"}: {crop.quantity} Kg
+                        {T("available")}: {crop.quantity} Kg
                       </p>
 
                       <button
@@ -2005,7 +2488,7 @@ const startVoiceAssistant = async () => {
                         className="mt-5 w-full bg-green-600 hover:bg-green-700 text-white py-3 rounded-xl font-semibold flex items-center justify-center gap-2 disabled:opacity-50"
                       >
                         <ShoppingCart size={18} />
-                        {uiT("buyDirectly") || "Buy Directly"}
+                        {T("buyDirectly")}
                       </button>
                     </div>
                   </div>
@@ -2017,7 +2500,7 @@ const startVoiceAssistant = async () => {
           <footer className="bg-green-900 text-green-100 py-6 mt-8">
             <div className="max-w-7xl mx-auto px-6 lg:px-10 text-center text-sm">
               © {new Date().getFullYear()} FarmConnect AI.{" "}
-              {uiT("copyright") || "Connecting farmers and buyers directly."}
+              {T("copyright")}
             </div>
           </footer>
         </>

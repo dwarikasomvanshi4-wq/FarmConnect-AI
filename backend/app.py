@@ -3131,6 +3131,50 @@ FarmConnect AI Support Team
             "success": False,
             "message": "Unable to update support request status"
         }), 500
+        
+@app.route("/translate", methods=["POST"])
+def translate_text():
+    try:
+        data = request.get_json(silent=True) or {}
+
+        text_to_translate = str(data.get("text", "")).strip()
+        source_language = data.get("source", "auto")
+        target_language = data.get("target", "en")
+
+        if not text_to_translate:
+            return jsonify({"error": "Text is required"}), 400
+
+        response = requests.get(
+            "https://api.mymemory.translated.net/get",
+            params={
+                "q": text_to_translate,
+                "langpair": f"{source_language}|{target_language}"
+            },
+            timeout=10
+        )
+
+        response.raise_for_status()
+        result = response.json()
+
+        translated_text = (
+            result.get("responseData", {}).get("translatedText", "")
+        )
+
+        if not translated_text:
+            return jsonify({"error": "Translation unavailable"}), 502
+
+        return jsonify({
+            "original": text_to_translate,
+            "translated": translated_text
+        }), 200
+
+    except requests.RequestException as error:
+        print("Translation API error:", error)
+        return jsonify({"error": "Translation service unavailable"}), 503
+
+    except Exception as error:
+        print("Translation error:", error)
+        return jsonify({"error": "Translation failed"}), 500
 # =========================================================
 # RUN SERVER
 # =========================================================

@@ -2,9 +2,128 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import axios from "axios";
+import { useLanguage } from "../i18n/LanguageContext";
+import { translateText } from "../services/translationService";
+
+const translations = {
+  en: {
+    brandSubtitle: "Your smart farming companion",
+    back: "← Go Back",
+    title: "My Profile",
+    subtitle: "Manage your account information and contact details.",
+    loginRequired: "Please log in to view your profile.",
+    loadError: "Unable to load profile.",
+    updateError: "Unable to update profile.",
+    nameRequired: "Please enter your name.",
+    phoneInvalid: "Please enter a valid 10-digit mobile number.",
+    loading: "Loading your profile...",
+    accountInfo: "Account Information",
+    edit: "✏️ Edit Profile",
+    fullName: "Full Name",
+    email: "Email Address",
+    phone: "Phone Number",
+    city: "City",
+    address: "Address",
+    accountType: "Account Type",
+    namePlaceholder: "Enter your name",
+    phonePlaceholder: "Enter 10-digit mobile number",
+    cityPlaceholder: "Enter your city",
+    addressPlaceholder: "Enter your address",
+    security: "Account Security",
+    securityTitle: "Your account details",
+    securityDescription:
+      "Your contact information helps other users reach you about orders. Keep your login credentials private.",
+    cancel: "Cancel",
+    saving: "Saving...",
+    save: "Save Changes",
+    dashboard: "Go to Dashboard →",
+    notAdded: "Not added",
+    user: "User",
+    profileUpdated: "Profile updated successfully!",
+    footer: "FarmConnect AI · Smart farming, connected communities",
+  },
+
+  hi: {
+    brandSubtitle: "आपका स्मार्ट खेती साथी",
+    back: "← वापस जाएँ",
+    title: "मेरी प्रोफ़ाइल",
+    subtitle: "अपने खाते की जानकारी और संपर्क विवरण प्रबंधित करें।",
+    loginRequired: "अपनी प्रोफ़ाइल देखने के लिए कृपया लॉग इन करें।",
+    loadError: "प्रोफ़ाइल लोड नहीं हो पाई।",
+    updateError: "प्रोफ़ाइल अपडेट नहीं हो पाई।",
+    nameRequired: "कृपया अपना नाम दर्ज करें।",
+    phoneInvalid: "कृपया 10 अंकों का सही मोबाइल नंबर दर्ज करें।",
+    loading: "आपकी प्रोफ़ाइल लोड हो रही है...",
+    accountInfo: "खाते की जानकारी",
+    edit: "✏️ प्रोफ़ाइल संपादित करें",
+    fullName: "पूरा नाम",
+    email: "ईमेल पता",
+    phone: "मोबाइल नंबर",
+    city: "शहर",
+    address: "पता",
+    accountType: "खाते का प्रकार",
+    namePlaceholder: "अपना नाम दर्ज करें",
+    phonePlaceholder: "10 अंकों का मोबाइल नंबर दर्ज करें",
+    cityPlaceholder: "अपने शहर का नाम दर्ज करें",
+    addressPlaceholder: "अपना पता दर्ज करें",
+    security: "खाते की सुरक्षा",
+    securityTitle: "आपके खाते का विवरण",
+    securityDescription:
+      "आपकी संपर्क जानकारी अन्य उपयोगकर्ताओं को ऑर्डर के बारे में आपसे संपर्क करने में मदद करती है। अपने लॉगिन विवरण निजी रखें।",
+    cancel: "रद्द करें",
+    saving: "सेव हो रहा है...",
+    save: "बदलाव सेव करें",
+    dashboard: "डैशबोर्ड पर जाएँ →",
+    notAdded: "जोड़ा नहीं गया",
+    user: "उपयोगकर्ता",
+    profileUpdated: "प्रोफ़ाइल सफलतापूर्वक अपडेट हो गई!",
+    footer: "FarmConnect AI · स्मार्ट खेती, जुड़ा हुआ समुदाय",
+  },
+
+  kn: {
+    brandSubtitle: "ನಿಮ್ಮ ಸ್ಮಾರ್ಟ್ ಕೃಷಿ ಸಹಾಯಕ",
+    back: "← ಹಿಂದಕ್ಕೆ ಹೋಗಿ",
+    title: "ನನ್ನ ಪ್ರೊಫೈಲ್",
+    subtitle: "ನಿಮ್ಮ ಖಾತೆಯ ಮಾಹಿತಿ ಮತ್ತು ಸಂಪರ್ಕ ವಿವರಗಳನ್ನು ನಿರ್ವಹಿಸಿ.",
+    loginRequired: "ನಿಮ್ಮ ಪ್ರೊಫೈಲ್ ನೋಡಲು ದಯವಿಟ್ಟು ಲಾಗಿನ್ ಮಾಡಿ.",
+    loadError: "ಪ್ರೊಫೈಲ್ ಲೋಡ್ ಮಾಡಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ.",
+    updateError: "ಪ್ರೊಫೈಲ್ ನವೀಕರಿಸಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ.",
+    nameRequired: "ದಯವಿಟ್ಟು ನಿಮ್ಮ ಹೆಸರನ್ನು ನಮೂದಿಸಿ.",
+    phoneInvalid: "ದಯವಿಟ್ಟು ಸರಿಯಾದ 10 ಅಂಕಿಯ ಮೊಬೈಲ್ ಸಂಖ್ಯೆಯನ್ನು ನಮೂದಿಸಿ.",
+    loading: "ನಿಮ್ಮ ಪ್ರೊಫೈಲ್ ಲೋಡ್ ಆಗುತ್ತಿದೆ...",
+    accountInfo: "ಖಾತೆಯ ಮಾಹಿತಿ",
+    edit: "✏️ ಪ್ರೊಫೈಲ್ ಸಂಪಾದಿಸಿ",
+    fullName: "ಪೂರ್ಣ ಹೆಸರು",
+    email: "ಇಮೇಲ್ ವಿಳಾಸ",
+    phone: "ಮೊಬೈಲ್ ಸಂಖ್ಯೆ",
+    city: "ನಗರ",
+    address: "ವಿಳಾಸ",
+    accountType: "ಖಾತೆಯ ಪ್ರಕಾರ",
+    namePlaceholder: "ನಿಮ್ಮ ಹೆಸರನ್ನು ನಮೂದಿಸಿ",
+    phonePlaceholder: "10 ಅಂಕಿಯ ಮೊಬೈಲ್ ಸಂಖ್ಯೆಯನ್ನು ನಮೂದಿಸಿ",
+    cityPlaceholder: "ನಿಮ್ಮ ನಗರದ ಹೆಸರನ್ನು ನಮೂದಿಸಿ",
+    addressPlaceholder: "ನಿಮ್ಮ ವಿಳಾಸವನ್ನು ನಮೂದಿಸಿ",
+    security: "ಖಾತೆಯ ಭದ್ರತೆ",
+    securityTitle: "ನಿಮ್ಮ ಖಾತೆಯ ವಿವರಗಳು",
+    securityDescription:
+      "ನಿಮ್ಮ ಸಂಪರ್ಕ ಮಾಹಿತಿಯು ಆರ್ಡರ್‌ಗಳ ಕುರಿತು ಇತರ ಬಳಕೆದಾರರು ನಿಮ್ಮನ್ನು ಸಂಪರ್ಕಿಸಲು ಸಹಾಯ ಮಾಡುತ್ತದೆ. ನಿಮ್ಮ ಲಾಗಿನ್ ವಿವರಗಳನ್ನು ಖಾಸಗಿಯಾಗಿ ಇರಿಸಿ.",
+    cancel: "ರದ್ದುಮಾಡಿ",
+    saving: "ಉಳಿಸಲಾಗುತ್ತಿದೆ...",
+    save: "ಬದಲಾವಣೆಗಳನ್ನು ಉಳಿಸಿ",
+    dashboard: "ಡ್ಯಾಶ್‌ಬೋರ್ಡ್‌ಗೆ ಹೋಗಿ →",
+    notAdded: "ಸೇರಿಸಲಾಗಿಲ್ಲ",
+    user: "ಬಳಕೆದಾರರು",
+    profileUpdated: "ಪ್ರೊಫೈಲ್ ಯಶಸ್ವಿಯಾಗಿ ನವೀಕರಿಸಲಾಗಿದೆ!",
+    footer: "FarmConnect AI · ಸ್ಮಾರ್ಟ್ ಕೃಷಿ, ಸಂಪರ್ಕಿತ ಸಮುದಾಯಗಳು",
+  },
+};
 
 function Profile() {
   const navigate = useNavigate();
+  const { language } = useLanguage();
+
+  const lang = translations[language] ? language : "en";
+  const t = translations[lang];
 
   const email = sessionStorage.getItem("userEmail") || "";
   const role = sessionStorage.getItem("userRole") || "";
@@ -31,12 +150,30 @@ function Profile() {
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
 
- const API_URL =
-  import.meta.env.VITE_API_URL || "http://127.0.0.1:5000";
+  const API_URL =
+    import.meta.env.VITE_API_URL || "http://127.0.0.1:5000";
+
+  const showTranslatedError = async (backendMessage, fallback) => {
+    if (!backendMessage) {
+      setError(fallback);
+      return;
+    }
+
+    try {
+      const translated = await translateText(
+        backendMessage,
+        lang,
+        "auto"
+      );
+      setError(translated || fallback);
+    } catch {
+      setError(fallback);
+    }
+  };
 
   useEffect(() => {
     if (!email) {
-      setError("Please log in to view your profile.");
+      setError(t.loginRequired);
       setLoading(false);
       return;
     }
@@ -65,8 +202,9 @@ function Profile() {
       });
     } catch (err) {
       console.error("PROFILE ERROR:", err);
-      setError(
-        err.response?.data?.message || "Unable to load profile."
+      await showTranslatedError(
+        err.response?.data?.message,
+        t.loadError
       );
     } finally {
       setLoading(false);
@@ -89,12 +227,12 @@ function Profile() {
     if (saving) return;
 
     if (!formData.name.trim()) {
-      setError("Please enter your name.");
+      setError(t.nameRequired);
       return;
     }
 
     if (!/^\d{10}$/.test(formData.phone)) {
-      setError("Please enter a valid 10-digit mobile number.");
+      setError(t.phoneInvalid);
       return;
     }
 
@@ -125,13 +263,22 @@ function Profile() {
       sessionStorage.setItem("userName", updatedProfile.name);
 
       setEditing(false);
-      setMessage(
-        response.data.message || "Profile updated successfully!"
-      );
+
+      if (response.data.message) {
+        const translated = await translateText(
+          response.data.message,
+          lang,
+          "auto"
+        );
+        setMessage(translated || t.profileUpdated);
+      } else {
+        setMessage(t.profileUpdated);
+      }
     } catch (err) {
       console.error("PROFILE UPDATE ERROR:", err);
-      setError(
-        err.response?.data?.message || "Unable to update profile."
+      await showTranslatedError(
+        err.response?.data?.message,
+        t.updateError
       );
     } finally {
       setSaving(false);
@@ -152,7 +299,22 @@ function Profile() {
   };
 
   const displayName = profile.name || "FarmConnect User";
-  const displayRole = profile.role || role || "User";
+  const displayRole = profile.role || role || t.user;
+
+  const translatedRole =
+    displayRole.toLowerCase() === "farmer"
+      ? lang === "hi"
+        ? "किसान"
+        : lang === "kn"
+        ? "ರೈತ"
+        : "Farmer"
+      : displayRole.toLowerCase() === "buyer"
+      ? lang === "hi"
+        ? "खरीदार"
+        : lang === "kn"
+        ? "ಖರೀದಿದಾರ"
+        : "Buyer"
+      : displayRole;
 
   const initials = displayName
     .split(" ")
@@ -175,7 +337,7 @@ function Profile() {
       <div className="min-w-0">
         <p className="profile-detail-label">{label}</p>
         <p className="profile-detail-value">
-          {value || "Not added"}
+          {value || t.notAdded}
         </p>
       </div>
     </div>
@@ -289,18 +451,18 @@ function Profile() {
             <div className="profile-brand-icon">🌱</div>
             <div>
               <h2>FarmConnect AI</h2>
-              <p>Your smart farming companion</p>
+              <p>{t.brandSubtitle}</p>
             </div>
           </div>
 
           <button className="profile-btn" onClick={() => navigate(-1)}>
-            ← Go Back
+            {t.back}
           </button>
         </header>
 
         <div className="profile-heading">
-          <h1>My Profile</h1>
-          <p>Manage your account information and contact details.</p>
+          <h1>{t.title}</h1>
+          <p>{t.subtitle}</p>
         </div>
 
         {message && (
@@ -317,7 +479,7 @@ function Profile() {
 
         {loading ? (
           <div className="profile-card p-10 text-center text-gray-600">
-            Loading your profile...
+            {t.loading}
           </div>
         ) : !error || profile.email ? (
           <>
@@ -331,14 +493,14 @@ function Profile() {
                   <h2>{displayName}</h2>
                   <p>{profile.email || email}</p>
                   <span className="profile-role">
-                    ● {displayRole} Account
+                    ● {translatedRole} {lang === "hi" ? "खाता" : lang === "kn" ? "ಖಾತೆ" : "Account"}
                   </span>
                 </div>
               </div>
 
               <div className="profile-section">
-                <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
-                  <h3 className="!mb-0">Account Information</h3>
+                <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+                  <h3 className="!mb-0">{t.accountInfo}</h3>
 
                   {!editing && (
                     <button
@@ -349,26 +511,26 @@ function Profile() {
                         setEditing(true);
                       }}
                     >
-                      ✏️ Edit Profile
+                      {t.edit}
                     </button>
                   )}
                 </div>
 
                 {editing ? (
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                     <label className="text-sm font-semibold">
-                      Full Name
+                      {t.fullName}
                       <input
                         className={`${inputClass} mt-2`}
                         name="name"
                         value={formData.name}
                         onChange={handleChange}
-                        placeholder="Enter your name"
+                        placeholder={t.namePlaceholder}
                       />
                     </label>
 
                     <label className="text-sm font-semibold">
-                      Email Address
+                      {t.email}
                       <input
                         className={`${inputClass} mt-2 bg-gray-100`}
                         value={email}
@@ -377,7 +539,7 @@ function Profile() {
                     </label>
 
                     <label className="text-sm font-semibold">
-                      Phone Number
+                      {t.phone}
                       <input
                         className={`${inputClass} mt-2`}
                         name="phone"
@@ -386,55 +548,52 @@ function Profile() {
                         maxLength={10}
                         value={formData.phone}
                         onChange={handleChange}
-                        placeholder="Enter 10-digit mobile number"
+                        placeholder={t.phonePlaceholder}
                       />
                     </label>
 
                     <label className="text-sm font-semibold">
-                      City
+                      {t.city}
                       <input
                         className={`${inputClass} mt-2`}
                         name="city"
                         value={formData.city}
                         onChange={handleChange}
-                        placeholder="Enter your city"
+                        placeholder={t.cityPlaceholder}
                       />
                     </label>
 
                     <label className="text-sm font-semibold md:col-span-2">
-                      Address
+                      {t.address}
                       <textarea
                         className={`${inputClass} mt-2`}
                         name="address"
                         rows={3}
                         value={formData.address}
                         onChange={handleChange}
-                        placeholder="Enter your address"
+                        placeholder={t.addressPlaceholder}
                       />
                     </label>
                   </div>
                 ) : (
                   <div className="profile-details">
-                    {detail("👤", "Full Name", profile.name)}
-                    {detail("✉️", "Email Address", profile.email)}
-                    {detail("📱", "Phone Number", profile.phone)}
-                    {detail("🏙️", "City", profile.city)}
-                    {detail("📍", "Address", profile.address)}
-                    {detail("🌾", "Account Type", displayRole)}
+                    {detail("👤", t.fullName, profile.name)}
+                    {detail("✉️", t.email, profile.email)}
+                    {detail("📱", t.phone, profile.phone)}
+                    {detail("🏙️", t.city, profile.city)}
+                    {detail("📍", t.address, profile.address)}
+                    {detail("🌾", t.accountType, translatedRole)}
                   </div>
                 )}
               </div>
 
               <div className="profile-section">
-                <h3>Account Security</h3>
+                <h3>{t.security}</h3>
                 <div className="profile-security">
                   <div className="profile-security-icon">🛡️</div>
                   <div>
-                    <h4>Your account details</h4>
-                    <p>
-                      Your contact information helps other users reach you
-                      about orders. Keep your login credentials private.
-                    </p>
+                    <h4>{t.securityTitle}</h4>
+                    <p>{t.securityDescription}</p>
                   </div>
                 </div>
               </div>
@@ -448,7 +607,7 @@ function Profile() {
                     onClick={handleCancel}
                     disabled={saving}
                   >
-                    Cancel
+                    {t.cancel}
                   </button>
 
                   <button
@@ -456,7 +615,7 @@ function Profile() {
                     onClick={handleSave}
                     disabled={saving}
                   >
-                    {saving ? "Saving..." : "Save Changes"}
+                    {saving ? t.saving : t.save}
                   </button>
                 </>
               ) : (
@@ -464,7 +623,7 @@ function Profile() {
                   className="profile-btn profile-primary-btn"
                   onClick={() => navigate(dashboardPath)}
                 >
-                  Go to Dashboard →
+                  {t.dashboard}
                 </button>
               )}
             </div>
@@ -472,7 +631,7 @@ function Profile() {
         ) : null}
 
         <footer className="profile-footer">
-          FarmConnect AI · Smart farming, connected communities
+          {t.footer}
         </footer>
       </div>
     </div>
