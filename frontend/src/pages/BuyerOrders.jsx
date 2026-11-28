@@ -2,7 +2,7 @@
 import { useEffect, useState, useCallback } from "react";
 import api from "../services/api";
 import { useNavigate } from "react-router-dom";
-import { useLanguage } from "../context/LanguageContext";
+import { useLanguage } from "../i18n/LanguageContext";
 
 import {
   ArrowLeft,

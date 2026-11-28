@@ -10,7 +10,7 @@ import {
   CheckCircle,
 } from "lucide-react";
 import api from "../services/api";
-import { useLanguage } from "../context/LanguageContext";
+import { useLanguage } from "../i18n/LanguageContext";
 
 const translations = {
   en: {
