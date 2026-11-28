@@ -30,7 +30,7 @@ const translations = {
     serverError: "Could not connect to the server.",
     language: "Select Language",
     speak: "Speak Email",
-    listening: "Listening... Click to Stop",
+    listening: "Listening... Speak your complete email",
     voiceError: "Voice input is not supported in this browser.",
     voicePermission: "Please allow microphone access.",
     confirmPrompt: "I heard your email address as",
@@ -39,7 +39,7 @@ const translations = {
     no: "No, Try Again",
     listenInstructions: "Listen to Login Instructions",
     instructions:
-      "Welcome to FarmConnect AI. Enter your registered email address and password. You can also speak your email using the microphone button. Confirm the email and select Send Login OTP. Enter the OTP received in your email to log in.",
+      "Welcome to FarmConnect AI. Enter your registered email address and password. You can also speak your email using the microphone button. Speak your complete email and wait for automatic confirmation. Select Send Login OTP. Enter the OTP received in your email to log in.",
     confirmEmailFirst: "Please confirm your voice-entered email first.",
   },
 
@@ -69,7 +69,7 @@ const translations = {
     serverError: "सर्वर से कनेक्ट नहीं हो सका।",
     language: "भाषा चुनें",
     speak: "ईमेल बोलें",
-    listening: "सुन रही हूँ... रोकने के लिए दबाएँ",
+    listening: "सुन रही हूँ... पूरा ईमेल बोलें",
     voiceError: "इस ब्राउज़र में वॉइस इनपुट उपलब्ध नहीं है।",
     voicePermission: "कृपया माइक्रोफ़ोन की अनुमति दें।",
     confirmPrompt: "आपका ईमेल है",
@@ -78,7 +78,7 @@ const translations = {
     no: "नहीं, फिर से बोलें",
     listenInstructions: "लॉगिन निर्देश सुनें",
     instructions:
-      "FarmConnect AI में आपका स्वागत है। अपना रजिस्टर्ड ईमेल और पासवर्ड दर्ज करें। आप माइक्रोफ़ोन से अपना ईमेल भी बोल सकते हैं। ईमेल की पुष्टि करें और लॉगिन OTP भेजें चुनें। लॉगिन करने के लिए अपने ईमेल पर प्राप्त OTP दर्ज करें।",
+      "FarmConnect AI में आपका स्वागत है। अपना रजिस्टर्ड ईमेल और पासवर्ड दर्ज करें। माइक्रोफ़ोन से पूरा ईमेल बोलें और स्वचालित पुष्टि की प्रतीक्षा करें। फिर लॉगिन OTP भेजें चुनें।",
     confirmEmailFirst: "कृपया पहले आवाज़ से दर्ज किए गए ईमेल की पुष्टि करें।",
   },
 
@@ -108,7 +108,7 @@ const translations = {
     serverError: "ಸರ್ವರ್‌ಗೆ ಸಂಪರ್ಕಿಸಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ.",
     language: "ಭಾಷೆಯನ್ನು ಆಯ್ಕೆಮಾಡಿ",
     speak: "ಇಮೇಲ್ ಹೇಳಿ",
-    listening: "ಕೇಳುತ್ತಿದೆ... ನಿಲ್ಲಿಸಲು ಒತ್ತಿರಿ",
+    listening: "ಕೇಳುತ್ತಿದೆ... ಪೂರ್ಣ ಇಮೇಲ್ ಹೇಳಿ",
     voiceError: "ಈ ಬ್ರೌಸರ್‌ನಲ್ಲಿ ಧ್ವನಿ ಇನ್‌ಪುಟ್ ಲಭ್ಯವಿಲ್ಲ.",
     voicePermission: "ದಯವಿಟ್ಟು ಮೈಕ್ರೋಫೋನ್ ಅನುಮತಿಸಿ.",
     confirmPrompt: "ನಿಮ್ಮ ಇಮೇಲ್ ವಿಳಾಸ",
@@ -117,7 +117,7 @@ const translations = {
     no: "ಇಲ್ಲ, ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ",
     listenInstructions: "ಲಾಗಿನ್ ಸೂಚನೆಗಳನ್ನು ಕೇಳಿ",
     instructions:
-      "FarmConnect AI ಗೆ ಸ್ವಾಗತ. ನಿಮ್ಮ ನೋಂದಾಯಿತ ಇಮೇಲ್ ಮತ್ತು ಪಾಸ್‌ವರ್ಡ್ ನಮೂದಿಸಿ. ಮೈಕ್ರೋಫೋನ್ ಬಳಸಿ ಇಮೇಲ್ ಹೇಳಬಹುದು. ಇಮೇಲ್ ದೃಢೀಕರಿಸಿ ಮತ್ತು ಲಾಗಿನ್ OTP ಕಳುಹಿಸಿ ಆಯ್ಕೆಮಾಡಿ. ಲಾಗಿನ್ ಮಾಡಲು ನಿಮ್ಮ ಇಮೇಲ್‌ಗೆ ಬಂದ OTP ನಮೂದಿಸಿ.",
+      "FarmConnect AI ಗೆ ಸ್ವಾಗತ. ನಿಮ್ಮ ನೋಂದಾಯಿತ ಇಮೇಲ್ ಮತ್ತು ಪಾಸ್‌ವರ್ಡ್ ನಮೂದಿಸಿ. ಮೈಕ್ರೋಫೋನ್ ಬಳಸಿ ಪೂರ್ಣ ಇಮೇಲ್ ಹೇಳಿ ಮತ್ತು ಸ್ವಯಂಚಾಲಿತ ದೃಢೀಕರಣಕ್ಕಾಗಿ ಕಾಯಿರಿ.",
     confirmEmailFirst: "ದಯವಿಟ್ಟು ಮೊದಲು ಧ್ವನಿಯ ಮೂಲಕ ನಮೂದಿಸಿದ ಇಮೇಲ್ ದೃಢೀಕರಿಸಿ.",
   },
 };
@@ -141,8 +141,8 @@ function Login() {
 
   const recognitionRef = useRef(null);
   const spokenTextRef = useRef("");
+  const silenceTimerRef = useRef(null);
   const shouldListenRef = useRef(false);
-  const restartTimerRef = useRef(null);
 
   const API_URL =
     import.meta.env.VITE_API_URL || "http://127.0.0.1:5000";
@@ -165,13 +165,31 @@ function Login() {
     window.speechSynthesis.speak(speech);
   };
 
-  const stopVoiceInput = () => {
-    shouldListenRef.current = false;
-
-    if (restartTimerRef.current) {
-      clearTimeout(restartTimerRef.current);
-      restartTimerRef.current = null;
+  const clearSilenceTimer = () => {
+    if (silenceTimerRef.current) {
+      clearTimeout(silenceTimerRef.current);
+      silenceTimerRef.current = null;
     }
+  };
+
+  const convertSpeechToEmail = (value) => {
+    let result = value.toLowerCase().trim();
+
+    result = result
+      .replace(/\s+at\s+/gi, "@")
+      .replace(/\s+dot\s+/gi, ".")
+      .replace(/\s+underscore\s+/gi, "_")
+      .replace(/\s+hyphen\s+/gi, "-")
+      .replace(/\s+dash\s+/gi, "-")
+      .replace(/\s+/g, "")
+      .replace(/[;,]+/g, "");
+
+    return result;
+  };
+
+  const finishVoiceInput = () => {
+    shouldListenRef.current = false;
+    clearSilenceTimer();
 
     if (recognitionRef.current) {
       recognitionRef.current.stop();
@@ -184,6 +202,7 @@ function Login() {
 
     setVoiceError("");
     setError("");
+    setMessage("");
     setPendingEmail("");
     spokenTextRef.current = "";
 
@@ -192,16 +211,14 @@ function Login() {
       return;
     }
 
-    if (recognitionRef.current) {
-      return;
-    }
+    if (recognitionRef.current) return;
 
     const recognition = new SpeechRecognition();
 
     recognition.lang = "en-IN";
     recognition.continuous = true;
-    recognition.interimResults = false;
-    recognition.maxAlternatives = 3;
+    recognition.interimResults = true;
+    recognition.maxAlternatives = 5;
 
     recognitionRef.current = recognition;
     shouldListenRef.current = true;
@@ -211,44 +228,60 @@ function Login() {
     };
 
     recognition.onresult = (event) => {
-      for (let i = event.resultIndex; i < event.results.length; i++) {
+      let finalTranscript = "";
+      let interimTranscript = "";
+
+      for (let i = 0; i < event.results.length; i++) {
+        const transcript = event.results[i][0].transcript;
+
         if (event.results[i].isFinal) {
-          spokenTextRef.current +=
-            " " + event.results[i][0].transcript;
+          finalTranscript += transcript + " ";
+        } else {
+          interimTranscript += transcript;
         }
+      }
+
+      if (finalTranscript.trim()) {
+        spokenTextRef.current = finalTranscript.trim();
+      }
+
+      if (interimTranscript.trim() || finalTranscript.trim()) {
+        clearSilenceTimer();
+
+        silenceTimerRef.current = setTimeout(() => {
+          finishVoiceInput();
+        }, 2500);
       }
     };
 
     recognition.onerror = (event) => {
       console.error("LOGIN VOICE ERROR:", event.error);
 
-      if (event.error === "not-allowed" || event.error === "service-not-allowed") {
+      if (event.error === "not-allowed" ||
+          event.error === "service-not-allowed") {
         shouldListenRef.current = false;
+        clearSilenceTimer();
+        recognitionRef.current = null;
+        setListening(false);
         setVoiceError(t.voicePermission);
-      } else if (event.error !== "no-speech" && event.error !== "aborted") {
+      } else if (event.error === "no-speech") {
+        // Keep waiting for the user to speak.
+      } else if (event.error !== "aborted") {
         shouldListenRef.current = false;
+        clearSilenceTimer();
+        recognitionRef.current = null;
+        setListening(false);
         setVoiceError(t.voiceError);
       }
     };
 
     recognition.onend = () => {
       if (shouldListenRef.current) {
-        // Chrome may automatically stop listening.
-        // Restart recognition while the user still wants to speak.
-        restartTimerRef.current = setTimeout(() => {
-          if (shouldListenRef.current) {
-            try {
-              recognition.start();
-            } catch (err) {
-              console.error("VOICE RESTART ERROR:", err);
-              shouldListenRef.current = false;
-              recognitionRef.current = null;
-              setListening(false);
-              setVoiceError(t.voiceError);
-            }
-          }
-        }, 300);
-
+        try {
+          recognition.start();
+        } catch (err) {
+          console.error("VOICE RESTART ERROR:", err);
+        }
         return;
       }
 
@@ -259,17 +292,11 @@ function Login() {
       spokenTextRef.current = "";
 
       if (!spokenText) {
+        setVoiceError(t.voiceError);
         return;
       }
 
-      const recognizedEmail = spokenText
-        .replace(/\bat\b/gi, "@")
-        .replace(/\bdot\b/gi, ".")
-        .replace(/\bunderscore\b/gi, "_")
-        .replace(/\bhyphen\b/gi, "-")
-        .replace(/\s+/g, "")
-        .replace(/[;,]+/g, "")
-        .toLowerCase();
+      const recognizedEmail = convertSpeechToEmail(spokenText);
 
       setPendingEmail(recognizedEmail);
 
@@ -304,13 +331,10 @@ function Login() {
   useEffect(() => {
     return () => {
       shouldListenRef.current = false;
-
-      if (restartTimerRef.current) {
-        clearTimeout(restartTimerRef.current);
-      }
+      clearSilenceTimer();
 
       if (recognitionRef.current) {
-        recognitionRef.current.stop();
+        recognitionRef.current.abort();
       }
 
       if ("speechSynthesis" in window) {
@@ -443,7 +467,7 @@ function Login() {
           id="language"
           value={language}
           onChange={(event) => {
-            stopVoiceInput();
+            finishVoiceInput();
             setLanguage(event.target.value);
             setPendingEmail("");
             setVoiceError("");
@@ -485,8 +509,8 @@ function Login() {
             <>
               <button
                 type="button"
-                onClick={listening ? stopVoiceInput : startVoiceInput}
-                disabled={loading}
+                onClick={startVoiceInput}
+                disabled={loading || listening}
               >
                 {listening ? `🎙 ${t.listening}` : `🎤 ${t.speak}`}
               </button>
