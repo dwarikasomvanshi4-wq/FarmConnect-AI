@@ -658,56 +658,85 @@ function BuyerDashboard() {
     return `${baseURL}/${cleanPath.replace(/^\/+/, "")}`;
   };
 
-  const getCropVoiceNames = (crop) => {
-    const names = [
-      crop.crop_name,
-      crop.crop_name_en,
-      crop.crop_name_hi,
-      crop.crop_name_kn,
-      crop.name,
-      ...(Array.isArray(crop.aliases) ? crop.aliases : []),
-      ...(Array.isArray(crop.aliases_hi) ? crop.aliases_hi : []),
-      ...(Array.isArray(crop.aliases_kn) ? crop.aliases_kn : []),
-    ];
+  const getCropVoiceNames = async (crop) => {
+  const names = [
+    crop.crop_name,
+    crop.crop_name_en,
+    crop.crop_name_hi,
+    crop.crop_name_kn,
+    crop.name,
+    ...(Array.isArray(crop.aliases) ? crop.aliases : []),
+    ...(Array.isArray(crop.aliases_hi) ? crop.aliases_hi : []),
+    ...(Array.isArray(crop.aliases_kn) ? crop.aliases_kn : []),
+  ]
+    .map((name) => normalizeText(name))
+    .filter(Boolean);
 
-    return [
-      ...new Set(names.map((name) => normalizeText(name)).filter(Boolean)),
-    ];
-  };
+  const uniqueNames = [...new Set(names)];
 
-  const findCropByVoice = (name) => {
-    const wanted = normalizeText(name);
-    if (!wanted) return null;
+  const translations = await Promise.all(
+    uniqueNames.map(async (name) => {
+      const results = await Promise.all(
+        ["hi", "kn"].map(async (target) => {
+          try {
+            const translated = await translateText(name, "en", target);
+            return normalizeText(translated);
+          } catch {
+            return "";
+          }
+        })
+      );
 
-    const exactMatch = crops.find((crop) =>
-      getCropVoiceNames(crop).includes(wanted)
-    );
+      return results.filter(Boolean);
+    })
+  );
 
-    if (exactMatch) return exactMatch;
+  return [
+    ...new Set([
+      ...uniqueNames,
+      ...translations.flat(),
+    ]),
+  ];
+};
 
-    const matches = crops
-      .map((crop) => ({
-        crop,
-        names: getCropVoiceNames(crop),
-      }))
-      .filter(({ names }) =>
-        names.some(
-          (cropName) =>
-            cropName.includes(wanted) || wanted.includes(cropName)
-        )
+  const findCropByVoice = async (name) => {
+  const wanted = normalizeText(name);
+  if (!wanted) return null;
+
+  const cropNames = await Promise.all(
+    crops.map(async (crop) => ({
+      crop,
+      names: await getCropVoiceNames(crop),
+    }))
+  );
+
+  const exactMatch = cropNames.find(({ names }) =>
+    names.includes(wanted)
+  );
+
+  if (exactMatch) return exactMatch.crop;
+
+  const matches = cropNames
+    .filter(({ names }) =>
+      names.some(
+        (cropName) =>
+          cropName.includes(wanted) || wanted.includes(cropName)
       )
-      .sort((a, b) => {
-        const aLength = Math.min(
-          ...a.names.map((name) => Math.abs(name.length - wanted.length))
-        );
-        const bLength = Math.min(
-          ...b.names.map((name) => Math.abs(name.length - wanted.length))
-        );
-        return aLength - bLength;
-      });
+    )
+    .sort((a, b) => {
+      const aLength = Math.min(
+        ...a.names.map((name) => Math.abs(name.length - wanted.length))
+      );
 
-    return matches[0]?.crop || null;
-  };
+      const bLength = Math.min(
+        ...b.names.map((name) => Math.abs(name.length - wanted.length))
+      );
+
+      return aLength - bLength;
+    });
+
+  return matches[0]?.crop || null;
+};
 
   const cropDisplayName = (crop) =>
     translatedCropNames[String(crop?.id)] || crop?.crop_name || "";
@@ -1248,172 +1277,250 @@ function BuyerDashboard() {
     speak(promptText);
   };
 
-  const handleVoiceCommand = async (spokenText) => {
-    let command = normalizeText(spokenText);
-    setVoiceText(spokenText);
+  
+const handleVoiceCommand = async (spokenText) => {
+  const originalCommand = normalizeText(spokenText);
+  let command = originalCommand;
 
-    if (appLanguage !== "en") {
-      try {
-        const response = await api.post("/translate", {
-          text: spokenText,
-          source: appLanguage,
-          target: "en",
-        });
+  setVoiceText(spokenText);
 
-        command = normalizeText(response.data.translated);
-      } catch (error) {
-        console.error("Voice translation failed:", error);
+  if (appLanguage !== "en") {
+    try {
+      const response = await api.post("/translate", {
+        text: spokenText,
+        source: appLanguage,
+        target: "en",
+      });
+
+      command = normalizeText(response.data.translated);
+    } catch (error) {
+      console.error("Voice translation failed:", error);
+    }
+  }
+
+  if (!command && !originalCommand) {
+    return speak(voiceT("notUnderstood"));
+  }
+
+  const commands = [...new Set([command, originalCommand].filter(Boolean))];
+
+  const showCropsCommands = [
+    "show available crops",
+    "show crops",
+    "show all crops",
+    "show all products",
+    "show available products",
+    "open marketplace",
+    "all crops",
+    "सभी फसलें दिखाओ",
+    "सभी फसल दिखाओ",
+    "सभी फसलें",
+    "सभी फसल",
+    "फसल दिखाओ",
+    "फसलें दिखाओ",
+    "उपलब्ध फसलें दिखाओ",
+    "सभी उत्पाद दिखाओ",
+    "ಎಲ್ಲಾ ಬೆಳೆಗಳನ್ನು ತೋರಿಸು",
+    "ಎಲ್ಲಾ ಬೆಳೆ ತೋರಿಸು",
+    "ಎಲ್ಲಾ ಬೆಳೆಗಳು",
+    "ಬೆಳೆಗಳನ್ನು ತೋರಿಸು",
+    "ಬೆಳೆ ತೋರಿಸು",
+    "ಲಭ್ಯವಿರುವ ಬೆಳೆಗಳನ್ನು ತೋರಿಸು",
+    "ಎಲ್ಲಾ ಉತ್ಪನ್ನಗಳನ್ನು ತೋರಿಸು",
+  ];
+
+  if (
+    commands.some(
+      (text) =>
+        /\bhelp\b|\bwhat can you do\b|\bvoice commands\b|\bcommands\b/.test(text) ||
+        text.includes("मदद") ||
+        text.includes("सहायता") ||
+        text.includes("ಸಹಾಯ")
+    )
+  ) {
+    return speak(voiceT("help"));
+  }
+
+  if (
+    commands.some(
+      (text) =>
+        text.includes("weather") ||
+        text.includes("मौसम") ||
+        text.includes("ಹವಾಮಾನ")
+    )
+  ) {
+    speak(voiceT("openingWeather"), () => navigate("/weather"));
+    return;
+  }
+
+  if (
+    commands.some(
+      (text) =>
+        text.includes("my orders") ||
+        text.includes("show orders") ||
+        text.includes("show my order") ||
+        text.includes("track my order") ||
+        text.includes("order status") ||
+        text.includes("मेरे ऑर्डर") ||
+        text.includes("ऑर्डर दिखाओ") ||
+        text.includes("ನನ್ನ ಆರ್ಡರ್") ||
+        text.includes("ಆರ್ಡರ್ ತೋರಿಸು")
+    )
+  ) {
+    speak(voiceT("openingOrders"), () => navigate("/buyer-orders"));
+    return;
+  }
+
+  if (
+    commands.some(
+      (text) =>
+        text.includes("my profile") ||
+        text.includes("open profile") ||
+        text.includes("प्रोफाइल") ||
+        text.includes("ನನ್ನ ಪ್ರೊಫೈಲ್")
+    )
+  ) {
+    speak(voiceT("openingProfile"), () => navigate("/profile"));
+    return;
+  }
+
+  if (
+    commands.some(
+      (text) =>
+        text.includes("open dashboard") ||
+        text.includes("go to dashboard") ||
+        text === "dashboard" ||
+        text === "home" ||
+        text.includes("मुख्य पृष्ठ") ||
+        text.includes("ಡ್ಯಾಶ್‌ಬೋರ್ಡ್")
+    )
+  ) {
+    scrollToTop();
+    return speak(voiceT("dashboard"));
+  }
+
+  const shouldShowCrops = commands.some((text) =>
+    showCropsCommands.some((phrase) =>
+      text.includes(normalizeText(phrase))
+    )
+  );
+
+  if (shouldShowCrops) {
+    setSearch("");
+    scrollToCrops();
+    return speak(voiceT("showCrops"));
+  }
+
+  // Purchase command patterns for English, Hindi and Kannada.
+  const purchasePatterns = [
+    {
+      regex: /^(?:buy|order|purchase|get)\s+(\d+(?:\.\d+)?)\s*(?:kg|kgs|kilograms?|kilos?)\s+(?:of\s+)?(.+)$/,
+      quantityFirst: true,
+    },
+    {
+      regex: /^(\d+(?:\.\d+)?)\s*(?:kg|kgs|kilograms?|kilos?)\s+(.+?)(?:\s+(?:buy|order|purchase|get))?$/,
+      quantityFirst: true,
+    },
+    {
+      regex: /^(\d+(?:\.\d+)?)\s*(?:किलो|किलोग्राम|केजी)\s+(.+?)(?:\s*(?:खरीदो|खरीदें|खरीदना है|ऑर्डर करो|मंगाओ))?$/,
+      quantityFirst: true,
+    },
+    {
+      regex: /^(.+?)\s+(\d+(?:\.\d+)?)\s*(?:किलो|किलोग्राम|केजी)\s*(?:खरीदो|खरीदें|ऑर्डर करो|मंगाओ)$/,
+      quantityFirst: false,
+    },
+    {
+      regex: /^(?:खरीदो|खरीदें|ऑर्डर करो|मंगाओ)\s+(\d+(?:\.\d+)?)\s*(?:किलो|किलोग्राम|केजी)\s+(.+)$/,
+      quantityFirst: true,
+    },
+    {
+      regex: /^(\d+(?:\.\d+)?)\s*(?:ಕೆಜಿ|ಕಿಲೋ|ಕಿಲೋಗ್ರಾಂ)\s+(.+?)(?:\s*(?:ಖರೀದಿಸು|ಖರೀದಿಸಿ|ಖರೀದಿಸಬೇಕು|ಆರ್ಡರ್ ಮಾಡು))?$/,
+      quantityFirst: true,
+    },
+    {
+      regex: /^(.+?)\s+(\d+(?:\.\d+)?)\s*(?:ಕೆಜಿ|ಕಿಲೋ|ಕಿಲೋಗ್ರಾಂ)\s*(?:ಖರೀದಿಸು|ಖರೀದಿಸಿ|ಆರ್ಡರ್ ಮಾಡು)$/,
+      quantityFirst: false,
+    },
+    {
+      regex: /^(?:ಖರೀದಿಸು|ಖರೀದಿಸಿ|ಆರ್ಡರ್ ಮಾಡು)\s+(\d+(?:\.\d+)?)\s*(?:ಕೆಜಿ|ಕಿಲೋ|ಕಿಲೋಗ್ರಾಂ)\s+(.+)$/,
+      quantityFirst: true,
+    },
+  ];
+
+  let purchaseMatch = null;
+  let matchedPattern = null;
+  let matchedCommand = "";
+
+  for (const candidate of commands) {
+    for (const pattern of purchasePatterns) {
+      const match = candidate.match(pattern.regex);
+
+      if (match) {
+        purchaseMatch = match;
+        matchedPattern = pattern;
+        matchedCommand = candidate;
+        break;
       }
     }
 
-    if (!command) return speak(voiceT("notUnderstood"));
+    if (purchaseMatch) break;
+  }
 
-    const showCropsCommands = [
-      "show available crops",
-      "show crops",
-      "show all crops",
-      "show all products",
-      "show available products",
-      "open marketplace",
-      "all crops",
-      "सभी फसलें दिखाओ",
-      "सभी फसल दिखाओ",
-      "सभी फसलें",
-      "सभी फसल",
-      "फसल दिखाओ",
-      "फसलें दिखाओ",
-      "उपलब्ध फसलें दिखाओ",
-      "सभी उत्पाद दिखाओ",
-      "ಎಲ್ಲಾ ಬೆಳೆಗಳನ್ನು ತೋರಿಸು",
-      "ಎಲ್ಲಾ ಬೆಳೆ ತೋರಿಸು",
-      "ಎಲ್ಲಾ ಬೆಳೆಗಳು",
-      "ಬೆಳೆಗಳನ್ನು ತೋರಿಸು",
-      "ಬೆಳೆ ತೋರಿಸು",
-      "ಲಭ್ಯವಿರುವ ಬೆಳೆಗಳನ್ನು ತೋರಿಸು",
-      "ಎಲ್ಲಾ ಉತ್ಪನ್ನಗಳನ್ನು ತೋರಿಸು",
-    ];
-
-    if (
-      /\bhelp\b|\bwhat can you do\b|\bvoice commands\b|\bcommands\b/.test(command) ||
-      command.includes("मदद") ||
-      command.includes("सहायता") ||
-      command.includes("ಸಹಾಯ")
-    ) {
-      return speak(voiceT("help"));
-    }
-
-    if (
-      command.includes("weather") ||
-      command.includes("मौसम") ||
-      command.includes("ಹವಾಮಾನ")
-    ) {
-      speak(voiceT("openingWeather"), () => navigate("/weather"));
-      return;
-    }
-
-    if (
-      command.includes("my orders") ||
-      command.includes("show orders") ||
-      command.includes("show my order") ||
-      command.includes("track my order") ||
-      command.includes("order status") ||
-      command.includes("मेरे ऑर्डर") ||
-      command.includes("ऑर्डर दिखाओ") ||
-      command.includes("ನನ್ನ ಆರ್ಡರ್") ||
-      command.includes("ಆರ್ಡರ್ ತೋರಿಸು")
-    ) {
-      speak(voiceT("openingOrders"), () => navigate("/buyer-orders"));
-      return;
-    }
-
-    if (
-      command.includes("my profile") ||
-      command.includes("open profile") ||
-      command.includes("प्रोफाइल") ||
-      command.includes("ನನ್ನ ಪ್ರೊಫೈಲ್")
-    ) {
-      speak(voiceT("openingProfile"), () => navigate("/profile"));
-      return;
-    }
-
-    if (
-      command.includes("open dashboard") ||
-      command.includes("go to dashboard") ||
-      command === "dashboard" ||
-      command === "home" ||
-      command.includes("मुख्य पृष्ठ") ||
-      command.includes("ಡ್ಯಾಶ್‌ಬೋರ್ಡ್")
-    ) {
-      scrollToTop();
-      return speak(voiceT("dashboard"));
-    }
-
-    const shouldShowCrops = showCropsCommands.some((phrase) =>
-      command.includes(normalizeText(phrase))
+  if (purchaseMatch) {
+    const quantity = Number(
+      matchedPattern.quantityFirst
+        ? purchaseMatch[1]
+        : purchaseMatch[2]
     );
 
-    if (shouldShowCrops) {
-      setSearch("");
+    let cropName = matchedPattern.quantityFirst
+      ? purchaseMatch[2]
+      : purchaseMatch[1];
+
+    cropName = cropName
+      .replace(/\b(please|now|for me|of|buy|order|purchase|get)\b/g, "")
+      .replace(
+        /खरीदो|खरीदें|खरीदना है|खरीदना|ऑर्डर करो|मंगाओ|कृपया|प्लीज/g,
+        ""
+      )
+      .replace(
+        /ಖರೀದಿಸು|ಖರೀದಿಸಿ|ಖರೀದಿಸಬೇಕು|ಆರ್ಡರ್ ಮಾಡು|ದಯವಿಟ್ಟು/g,
+        ""
+      )
+      .replace(/^(का|की|के)\s+/g, "")
+      .replace(/\s+/g, " ")
+      .trim();
+
+    if (!quantity || quantity <= 0 || !cropName) {
+      return speak(voiceT("notUnderstood"));
+    }
+
+    const crop = await findCropByVoice(cropName);
+
+    if (!crop) {
+      setSearch(cropName);
       scrollToCrops();
-      speak(voiceT("showCrops"));
-      return;
+      return speak(voiceT("noCrop"));
     }
 
-    const purchasePatterns = [
-      /\b(?:buy|order|purchase|get)\s+(\d+(?:\.\d+)?)\s*(?:kg|kgs|kilograms?|kilos?)\s+(?:of\s+)?(.+)$/,
-      /(\d+(?:\.\d+)?)\s*(?:kg|kgs|kilograms?)\s+(.+?)\s*(?:buy|order|purchase|get)$/,
-      /(\d+(?:\.\d+)?)\s*(?:kg|kgs|kilograms?)\s+(.+?)\s*(?:खरीदो|खरीदें|ऑर्डर करो|मंगाओ)$/,
-      /(?:खरीदो|खरीदें|ऑर्डर करो|मंगाओ)\s+(\d+(?:\.\d+)?)\s*(?:किलो|किलोग्राम|केजी)\s+(.+)$/,
-      /(\d+(?:\.\d+)?)\s*(?:किलो|किलोग्राम|केजी)\s+(.+?)\s*(?:खरीदो|खरीदें|ऑर्डर करो|मंगाओ)$/,
-      /(\d+(?:\.\d+)?)\s*(?:ಕೆಜಿ|ಕಿಲೋ|ಕಿಲೋಗ್ರಾಂ)\s+(.+?)\s*(?:ಖರೀದಿಸು|ಖರೀದಿಸಿ|ಆರ್ಡರ್ ಮಾಡು)$/,
-      /(?:ಖರೀದಿಸು|ಖರೀದಿಸಿ|ಆರ್ಡರ್ ಮಾಡು)\s+(\d+(?:\.\d+)?)\s*(?:ಕೆಜಿ|ಕಿಲೋ|ಕಿಲೋಗ್ರಾಂ)\s+(.+)$/,
-    ];
+    return beginVoicePurchase(crop, quantity);
+  }
 
-    let purchaseMatch = null;
+  // Search commands.
+  const searchPatterns = [
+    /^(?:can you\s+)?(?:search for|search|find|find me|show me|look for)\s+(.+)$/,
+    /^i want\s+(.+)$/,
+    /^i am looking for\s+(.+)$/,
+    /^where can i find\s+(.+)$/,
+    /^(?:खोजो|ढूंढो|ढूँढो|खोजिए|खोजें|मुझे दिखाओ|मुझे चाहिए)\s+(.+)$/,
+    /^(?:ಹುಡುಕು|ಹುಡುಕಿ|ಹುಡುಕಿಕೊಡು|ಹುಡುಕಿ ಕೊಡಿ|ನನಗೆ ಬೇಕು|ತೋರಿಸು)\s+(.+)$/,
+  ];
 
-    for (const pattern of purchasePatterns) {
-      purchaseMatch = command.match(pattern);
-      if (purchaseMatch) break;
-    }
+  let searchTerm = "";
 
-    if (purchaseMatch) {
-      const quantity = Number(purchaseMatch[1]);
-
-      const cropName = purchaseMatch[2]
-        .replace(/\b(please|now|for me|of)\b/g, "")
-        .replace(/\b(buy|order|purchase|get)\b/g, "")
-        .replace(/खरीदो|खरीदें|खरीदना है|ऑर्डर करो|मंगाओ/g, "")
-        .replace(/खरीदना|कृपया|प्लीज/g, "")
-        .replace(/ಖರೀದಿಸು|ಖರೀದಿಸಿ|ಖರೀದಿಸಬೇಕು|ಆರ್ಡರ್ ಮಾಡು/g, "")
-        .replace(/ದಯವಿಟ್ಟು/g, "")
-        .replace(/^(का|की|के)\s+/g, "")
-        .replace(/\s+/g, " ")
-        .trim();
-
-      const crop = findCropByVoice(cropName);
-
-      if (!crop) {
-        setSearch(cropName);
-        scrollToCrops();
-        return speak(voiceT("noCrop"));
-      }
-
-      return beginVoicePurchase(crop, quantity);
-    }
-
-    const searchPatterns = [
-      /^(?:can you\s+)?(?:search for|search|find|find me|show me|look for)\s+(.+)$/,
-      /^i want\s+(.+)$/,
-      /^i am looking for\s+(.+)$/,
-      /^where can i find\s+(.+)$/,
-      /^(?:खोजो|ढूंढो|ढूँढो|खोजिए|खोजें|मुझे दिखाओ|मुझे चाहिए)\s+(.+)$/,
-      /^(?:ಹುಡುಕು|ಹುಡುಕಿ|ಹುಡುಕಿಕೊಡು|ಹುಡುಕಿ ಕೊಡಿ|ನನಗೆ ಬೇಕು|ತೋರಿಸು)\s+(.+)$/,
-    ];
-
-    let searchTerm = "";
-
+  for (const candidate of commands) {
     for (const pattern of searchPatterns) {
-      const match = command.match(pattern);
+      const match = candidate.match(pattern);
 
       if (match?.[1]) {
         searchTerm = match[1].trim();
@@ -1421,45 +1528,61 @@ function BuyerDashboard() {
       }
     }
 
-    if (!searchTerm) {
-      const matchingCrop = crops
-        .map((crop) => ({
-          crop,
-          names: getCropVoiceNames(crop),
-        }))
-        .filter(({ names }) =>
-          names.some((name) => command === name || command.includes(name))
+    if (searchTerm) break;
+  }
+
+  // Dynamically match any crop from the database.
+  if (!searchTerm) {
+    const cropMatches = await Promise.all(
+      crops.map(async (crop) => ({
+        crop,
+        names: await getCropVoiceNames(crop),
+      }))
+    );
+
+    const matchingCrop = cropMatches
+      .filter(({ names }) =>
+        names.some((name) =>
+          commands.some(
+            (text) => text === name || text.includes(name)
+          )
         )
-        .sort((a, b) => {
-          const aLength = Math.max(...a.names.map((name) => name.length));
-          const bLength = Math.max(...b.names.map((name) => name.length));
-          return bLength - aLength;
-        })[0];
+      )
+      .sort((a, b) => {
+        const aLength = Math.max(
+          ...a.names.map((name) => name.length)
+        );
+        const bLength = Math.max(
+          ...b.names.map((name) => name.length)
+        );
 
-      if (matchingCrop) {
-        searchTerm = matchingCrop.crop.crop_name;
-      }
+        return bLength - aLength;
+      })[0];
+
+    if (matchingCrop) {
+      searchTerm = matchingCrop.crop.crop_name;
     }
+  }
 
-    if (searchTerm) {
-      const crop = findCropByVoice(searchTerm);
-      const term = crop?.crop_name || searchTerm;
+  if (searchTerm) {
+    const crop = await findCropByVoice(searchTerm);
+    const term = crop?.crop_name || searchTerm;
 
-      setSearch(term);
-      scrollToCrops();
+    setSearch(term);
+    scrollToCrops();
 
-      const response =
-        appLanguage === "hi"
-          ? `${term} खोज रही हूँ।`
-          : appLanguage === "kn"
-          ? `${term} ಹುಡುಕುತ್ತಿದ್ದೇನೆ.`
-          : `${voiceT("searching")} ${term}.`;
+    const response =
+      appLanguage === "hi"
+        ? `${term} खोज रही हूँ।`
+        : appLanguage === "kn"
+        ? `${term} ಹುಡುಕುತ್ತಿದ್ದೇನೆ.`
+        : `${voiceT("searching")} ${term}.`;
 
-      return speak(response);
-    }
+    return speak(response);
+  }
 
-    return speak(voiceT("notUnderstood"));
-  };
+  return speak(voiceT("notUnderstood"));
+};
 
   const startVoiceAssistant = async () => {
     if (listening || processingOrder) return;
