@@ -421,8 +421,11 @@ function FarmerDashboard() {
 } = useLanguage();
 
   const recognitionRef = useRef(null);
-  const mountedRef = useRef(true);
-  const lastSpeechRef = useRef({ text: "", lang: "en-US" });
+const mountedRef = useRef(true);
+const lastSpeechRef = useRef({ text: "", lang: "en-IN" });
+const commandHandledRef = useRef(false);
+const processingCommandRef = useRef(false);
+const voiceRequestIdRef = useRef(0);
 
   const [language, setLanguage] = useState(languageMap[appLanguage] || "en-IN");
   const ui = translations[language] || translations["en-IN"];
@@ -615,22 +618,30 @@ await loadSalesAnalytics();
 
   // Component cleanup.
   useEffect(() => {
-    mountedRef.current = true;
+  mountedRef.current = true;
 
-    return () => {
-      mountedRef.current = false;
+  return () => {
+    mountedRef.current = false;
 
-      try {
-        recognitionRef.current?.abort();
-      } catch (error) {
-        console.log("Recognition cleanup:", error);
-      }
+    // Stop any active microphone session.
+    try {
+      recognitionRef.current?.abort();
+    } catch (error) {
+      console.log("Recognition cleanup:", error);
+    }
 
-      if ("speechSynthesis" in window) {
-        window.speechSynthesis.cancel();
-      }
-    };
-  }, []);
+    recognitionRef.current = null;
+
+    // Reset voice-processing flags.
+    commandHandledRef.current = false;
+    processingCommandRef.current = false;
+
+    // Stop any ongoing spoken response.
+    if ("speechSynthesis" in window) {
+      window.speechSynthesis.cancel();
+    }
+  };
+}, []);
 
   // Weather refresh.
   useEffect(() => {
@@ -830,7 +841,6 @@ const filteredDeliveredOrders = useMemo(() => {
     ...monthlySales.map((month) => month.earnings),
     1
   );
-
   // Best-selling crops.
   const bestSellingCrops = useMemo(() => {
     const cropSalesMap = {};
@@ -877,19 +887,12 @@ const filteredDeliveredOrders = useMemo(() => {
     })}`;
 
   // Voice assistant.
-  const getSpokenText = (message, englishFallback) => {
-    if (language === "kn-IN") {
-      return {
-        text: englishFallback || "Your command has been processed.",
-        lang: "en-US"
-      };
-    }
-
-    return {
-      text: message,
-      lang: language === "hi-IN" ? "hi-IN" : "en-US"
-    };
+const getSpokenText = (message, englishFallback) => {
+  return {
+    text: message || englishFallback || "Your command has been processed.",
+    lang: language || "en-IN",
   };
+};
 
   const speak = (message, onFinished, englishFallback) => {
     if (!mountedRef.current) return;
@@ -937,16 +940,48 @@ const filteredDeliveredOrders = useMemo(() => {
   };
 
   const normalizeText = (value) =>
-    value.toLowerCase().normalize("NFC")
-      .replace(/[.,!?;:।]/g, " ")
-      .replace(/\s+/g, " ")
-      .trim();
+  String(value ?? "")
+    .toLowerCase()
+    .normalize("NFC")
+    .replace(/[\u200B-\u200D\uFEFF]/g, "")
+    .replace(/[.,!?;:।]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
 
-  const handleVoiceCommand = async (command) => {
-    const translatedCommand =
-  appLanguage === "en" ? command : await translate(command);
+  
+const handleVoiceCommand = async (command) => {
+  if (processingCommandRef.current) return;
 
-const text = normalizeText(translatedCommand);
+  const requestId = ++voiceRequestIdRef.current;
+  processingCommandRef.current = true;
+
+  try {
+    const originalCommand = normalizeText(command);
+    let translatedCommand = originalCommand;
+
+    if (appLanguage !== "en") {
+      try {
+        const result = await translate(command);
+        if (result) {
+          translatedCommand = normalizeText(result);
+        }
+      } catch (error) {
+        console.error("Voice translation failed:", error);
+      }
+    }
+    if (
+  !mountedRef.current ||
+  requestId !== voiceRequestIdRef.current
+) {
+  return;
+}
+    
+
+    const commandTexts = [
+      originalCommand,
+      translatedCommand,
+    ].filter(Boolean);
+
     setVoiceText(`${ui.recognizedAs} "${command}"`);
 
     const stockDetails = dashboardCrops
@@ -978,8 +1013,8 @@ const text = normalizeText(translatedCommand);
     const commands = [
       {
         words: ["available stock", "total stock", "how much stock", "check stock",
-          "stock available", "उपलब्ध स्टॉक", "कितना स्टॉक", "ಸ್ಟಾಕ್ ಎಷ್ಟು",
-          "ಲಭ್ಯವಿರುವ ಸ್ಟಾಕ್"],
+          "stock available", "उपलब्ध स्टॉक", "कितना स्टॉक", "स्टॉक कितना",
+          "ಸ್ಟಾಕ್ ಎಷ್ಟು", "ಲಭ್ಯವಿರುವ ಸ್ಟಾಕ್"],
         response: stockMessage,
         fallback: `You have ${totalAvailableStock} kilograms of available crop stock.`,
         path: null,
@@ -996,7 +1031,8 @@ const text = normalizeText(translatedCommand);
       },
       {
         words: ["low stock", "show low stock", "which crops are low",
-          "crops needing attention", "कम स्टॉक", "कम फसल", "ಕಡಿಮೆ ಸ್ಟಾಕ್"],
+          "crops needing attention", "कम स्टॉक", "कम फसल", "कौन सी फसल कम है",
+          "ಕಡಿಮೆ ಸ್ಟಾಕ್"],
         response: lowStockMessage,
         fallback: "Check your dashboard for crops with low stock.",
         path: null,
@@ -1057,7 +1093,10 @@ const text = normalizeText(translatedCommand);
     ];
 
     const matchedCommand = commands.find((item) =>
-      item.words.some((word) => text.includes(normalizeText(word)))
+      item.words.some((word) => {
+        const normalizedWord = normalizeText(word);
+        return commandTexts.some((text) => text.includes(normalizedWord));
+      })
     );
 
     if (matchedCommand) {
@@ -1074,6 +1113,7 @@ const text = normalizeText(translatedCommand);
         },
         matchedCommand.fallback
       );
+
       return;
     }
 
@@ -1082,125 +1122,210 @@ const text = normalizeText(translatedCommand);
     );
 
     speak(reply.unknown, null, "Sorry, I did not understand that command.");
-  };
+  } catch (error) {
+    console.error("Voice command error:", error);
 
-  const startListening = () => {
-    if (isListening) {
-      recognitionRef.current?.stop();
-      setIsListening(false);
-      return;
+    if (mountedRef.current) {
+      speak(reply.unknown, null, "Sorry, I could not process that command.");
     }
+  } finally {
+    processingCommandRef.current = false;
+  }
+};
 
-    const SpeechRecognition =
-      window.SpeechRecognition || window.webkitSpeechRecognition;
-
-    if (!SpeechRecognition) {
-      speak(reply.micError);
-      return;
-    }
-
-    if ("speechSynthesis" in window) {
-      window.speechSynthesis.cancel();
-    }
-
-    const recognition = new SpeechRecognition();
-    recognitionRef.current = recognition;
-    recognition.lang = language;
-    recognition.continuous = false;
-    recognition.interimResults = false;
-    recognition.maxAlternatives = 5;
-
-    recognition.onstart = () => {
-      setIsListening(true);
-      setVoiceText(ui.listening);
-    };
-
-    recognition.onresult = (event) => {
-      handleVoiceCommand(event.results[0][0].transcript);
-    };
-
-    recognition.onerror = (event) => {
-      setIsListening(false);
-
-      if (event.error === "not-allowed") {
-        speak(reply.micDenied);
-      } else if (event.error === "no-speech") {
-        speak(reply.noSpeech);
-      } else if (event.error === "network") {
-        speak(reply.network);
-      } else if (event.error !== "aborted") {
-        speak(reply.unknown);
-      }
-    };
-
-    recognition.onend = () => setIsListening(false);
-
+  
+const startListening = () => {
+  if (isListening) {
     try {
-      recognition.start();
+      recognitionRef.current?.stop();
     } catch (error) {
-      console.error("Recognition start error:", error);
-      setIsListening(false);
-      setVoiceText(ui.startError);
+      console.error("Recognition stop error:", error);
     }
-  };
+    setIsListening(false);
+    return;
+  }
 
-  const changeLanguage = (newLanguage) => {
-    setLanguage(newLanguage);
+  // Prevent starting another session while a command is processing.
+  if (processingCommandRef.current) return;
 
-    const contextLanguageMap = {
-      "en-IN": "en",
-      "hi-IN": "hi",
-      "kn-IN": "kn"
-    };
+  const SpeechRecognition =
+    window.SpeechRecognition || window.webkitSpeechRecognition;
 
-    setAppLanguage(contextLanguageMap[newLanguage] || "en");
+  if (!SpeechRecognition) {
+    speak(reply.micError);
+    return;
+  }
 
-    if ("speechSynthesis" in window) {
-      window.speechSynthesis.cancel();
-    }
-
-    setAssistantResponse(
-      responses[newLanguage]?.greeting || responses["en-IN"].greeting
-    );
-
-    setVoiceText(
-      translations[newLanguage]?.selected || translations["en-IN"].selected
-    );
-  };
-
-  const repeatResponse = () => {
-    const lastSpeech = lastSpeechRef.current;
-
-    if (!lastSpeech.text) {
-      speak(reply.greeting);
-      return;
-    }
-
-    if (!("speechSynthesis" in window)) {
-      setVoiceText(ui.speechUnsupported);
-      return;
-    }
-
+  if ("speechSynthesis" in window) {
     window.speechSynthesis.cancel();
+  }
 
-    const utterance = new SpeechSynthesisUtterance(lastSpeech.text);
-    utterance.lang = lastSpeech.lang;
-    utterance.rate = 0.9;
-    utterance.volume = 1;
+  // Close any previous recognition session.
+  try {
+    recognitionRef.current?.abort();
+  } catch (error) {
+    console.log("Previous recognition cleanup:", error);
+  }
 
-    const voice = window.speechSynthesis.getVoices().find(
-      (item) => item.lang.toLowerCase() === lastSpeech.lang.toLowerCase()
+  commandHandledRef.current = false;
+
+  const recognition = new SpeechRecognition();
+  recognitionRef.current = recognition;
+
+  recognition.lang = language;
+  recognition.continuous = false;
+  recognition.interimResults = false;
+  recognition.maxAlternatives = 5;
+
+  recognition.onstart = () => {
+    if (!mountedRef.current || recognitionRef.current !== recognition) return;
+
+    setIsListening(true);
+    setVoiceText(ui.listening);
+  };
+
+  recognition.onresult = (event) => {
+    if (
+      !mountedRef.current ||
+      recognitionRef.current !== recognition ||
+      commandHandledRef.current
+    ) {
+      return;
+    }
+
+    const spokenText = event.results?.[0]?.[0]?.transcript;
+
+    if (!spokenText || !spokenText.trim()) return;
+
+    commandHandledRef.current = true;
+    handleVoiceCommand(spokenText);
+  };
+
+  recognition.onerror = (event) => {
+    if (!mountedRef.current || recognitionRef.current !== recognition) return;
+
+    setIsListening(false);
+
+    if (event.error === "not-allowed") {
+      speak(reply.micDenied);
+    } else if (event.error === "no-speech") {
+      speak(reply.noSpeech);
+    } else if (event.error === "network") {
+      speak(reply.network);
+    } else if (event.error !== "aborted") {
+      speak(reply.unknown);
+    }
+  };
+
+  recognition.onend = () => {
+    if (recognitionRef.current !== recognition) return;
+
+    recognitionRef.current = null;
+
+    if (mountedRef.current) {
+      setIsListening(false);
+    }
+  };
+
+  try {
+    recognition.start();
+  } catch (error) {
+    console.error("Recognition start error:", error);
+
+    if (recognitionRef.current === recognition) {
+      recognitionRef.current = null;
+    }
+
+    setIsListening(false);
+    setVoiceText(ui.startError);
+  }
+};
+
+
+  
+const changeLanguage = (newLanguage) => {
+    // Cancel any pending voice command from the previous language.
+  voiceRequestIdRef.current += 1;
+  processingCommandRef.current = false;
+  // Stop the current microphone session.
+  try {
+    recognitionRef.current?.abort();
+  } catch (error) {
+    console.log("Language change abort:", error);
+  }
+
+  recognitionRef.current = null;
+
+  // Reset voice-processing state.
+  commandHandledRef.current = false;
+  setIsListening(false);
+
+  if ("speechSynthesis" in window) {
+    window.speechSynthesis.cancel();
+  }
+
+  const contextLanguageMap = {
+    "en-IN": "en",
+    "hi-IN": "hi",
+    "kn-IN": "kn"
+  };
+
+  setLanguage(newLanguage);
+  setAppLanguage(contextLanguageMap[newLanguage] || "en");
+
+  setAssistantResponse(
+    responses[newLanguage]?.greeting || responses["en-IN"].greeting
+  );
+
+  setVoiceText(
+    translations[newLanguage]?.selected || translations["en-IN"].selected
+  );
+};
+
+  
+const repeatResponse = () => {
+  if (!mountedRef.current) return;
+
+  const lastSpeech = lastSpeechRef.current;
+
+  if (!lastSpeech.text) {
+    speak(reply.greeting);
+    return;
+  }
+
+  if (!("speechSynthesis" in window)) {
+    setVoiceText(ui.speechUnsupported);
+    return;
+  }
+
+  window.speechSynthesis.cancel();
+
+  const utterance = new SpeechSynthesisUtterance(lastSpeech.text);
+  utterance.lang = lastSpeech.lang || language;
+  utterance.rate = 0.9;
+  utterance.volume = 1;
+
+  const voices = window.speechSynthesis.getVoices();
+
+  const voice =
+    voices.find(
+      (item) => item.lang.toLowerCase() === utterance.lang.toLowerCase()
+    ) ||
+    voices.find(
+      (item) => item.lang.toLowerCase().startsWith(utterance.lang.slice(0, 2).toLowerCase())
     );
 
-    if (voice) utterance.voice = voice;
+  if (voice) utterance.voice = voice;
 
-    utterance.onerror = (event) => {
-      console.error("Repeat speech error:", event.error);
-      setVoiceText(ui.speechError);
-    };
+  utterance.onerror = (event) => {
+    if (!mountedRef.current) return;
 
-    window.speechSynthesis.speak(utterance);
+    console.error("Repeat speech error:", event.error);
+    setVoiceText(ui.speechError);
   };
+
+  window.speechSynthesis.speak(utterance);
+};
 
   // Download only delivered orders from the selected date range.
   const downloadSalesReport = () => {
@@ -1265,7 +1390,8 @@ const text = normalizeText(translatedCommand);
         return "bg-amber-100 text-amber-800";
     }
   };
-  useEffect(() => {
+  
+useEffect(() => {
   let cancelled = false;
 
   const dynamicTexts = [
@@ -1278,32 +1404,44 @@ const text = normalizeText(translatedCommand);
       order.status,
       order.payment_status,
     ]),
-  ].filter((value) => typeof value === "string" && value.trim());
+  ].filter(
+    (value) => typeof value === "string" && value.trim()
+  );
 
   const uniqueTexts = [...new Set(dynamicTexts)];
 
-  if (appLanguage === "en") {
-    setTranslatedDynamicText({});
-    return () => {
-      cancelled = true;
-    };
-  }
+  const loadTranslations = async () => {
+    if (appLanguage === "en") {
+      if (!cancelled) {
+        setTranslatedDynamicText({});
+      }
+      return;
+    }
 
-  Promise.all(
-    uniqueTexts.map(async (value) => [
-      value,
-      await translate(value),
-    ])
-  ).then((entries) => {
+    const entries = await Promise.all(
+      uniqueTexts.map(async (value) => {
+        try {
+          const translated = await translate(value);
+          return [value, translated || value];
+        } catch (error) {
+          console.error("Dynamic translation failed:", value, error);
+          return [value, value];
+        }
+      })
+    );
+
     if (!cancelled) {
       setTranslatedDynamicText(Object.fromEntries(entries));
     }
-  });
+  };
+
+  loadTranslations();
 
   return () => {
     cancelled = true;
   };
 }, [appLanguage, dashboardCrops, dashboardOrders]);
+
 const displayDynamicText = (value) => {
   if (!value) return value;
   return translatedDynamicText[value] || value;

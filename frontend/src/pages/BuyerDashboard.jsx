@@ -28,8 +28,15 @@ function BuyerDashboard() {
   const { language: appLanguage, setLanguage: setAppLanguage, t: uiT } =
     useLanguage();
 
-  const recognitionRef = useRef(null);
-  const processingRef = useRef(false);
+
+const recognitionRef = useRef(null);
+const voiceCommandHandledRef = useRef(false);
+const processingRef = useRef(false);
+
+// Separate protection for voice commands.
+const voiceProcessingRef = useRef(false);
+const voiceRequestIdRef = useRef(0);
+const mountedRef = useRef(false);
 
   const [crops, setCrops] = useState([]);
   const [search, setSearch] = useState("");
@@ -616,37 +623,49 @@ const [translatedCropDescriptions, setTranslatedCropDescriptions] = useState({})
       .trim();
 
   const speak = (message, onFinished) => {
-    setVoiceMessage(message);
+  setVoiceMessage(message);
 
-    if (!("speechSynthesis" in window)) {
-      onFinished?.();
-      return;
-    }
+  if (!("speechSynthesis" in window)) {
+    onFinished?.();
+    return;
+  }
 
-    window.speechSynthesis.cancel();
+  window.speechSynthesis.cancel();
 
-    const utterance = new SpeechSynthesisUtterance(message);
-    utterance.lang = language;
-    utterance.rate = 0.95;
-    utterance.pitch = 1;
+  const utterance = new SpeechSynthesisUtterance(message);
 
-    const prefix = language.split("-")[0].toLowerCase();
-    const voices = window.speechSynthesis.getVoices();
+  utterance.lang = language || "en-IN";
+  utterance.rate = 0.95;
+  utterance.pitch = 1;
 
-    const selectedVoice =
-      voices.find(
-        (voice) => voice.lang.toLowerCase() === language.toLowerCase()
-      ) ||
-      voices.find((voice) =>
+  const prefix = utterance.lang.split("-")[0].toLowerCase();
+  const voices = window.speechSynthesis.getVoices();
+
+  const selectedVoice =
+    voices.find(
+      (voice) =>
+        voice.lang.toLowerCase() === utterance.lang.toLowerCase()
+    ) ||
+    voices.find(
+      (voice) =>
         voice.lang.toLowerCase().startsWith(prefix)
-      );
+    );
 
-    if (selectedVoice) utterance.voice = selectedVoice;
-    if (onFinished) utterance.onend = onFinished;
+  if (selectedVoice) {
+    utterance.voice = selectedVoice;
+  }
 
-    window.speechSynthesis.speak(utterance);
+  if (onFinished) {
+    utterance.onend = onFinished;
+  }
+
+  utterance.onerror = (event) => {
+    console.error("Speech synthesis error:", event.error);
+    onFinished?.();
   };
 
+  window.speechSynthesis.speak(utterance);
+};
   const getImageUrl = (imageUrl) => {
     if (!imageUrl) return "";
     if (imageUrl.startsWith("http")) return imageUrl;
@@ -952,972 +971,1078 @@ const translateCropNames = async (cropList) => {
   };
 
   useEffect(() => {
-    setVoiceMessage(voiceT("help"));
-    loadCrops();
-    loadOrders();
-    loadWeather();
+  mountedRef.current = true;
 
-    return () => {
-      if (recognitionRef.current) {
-        try {
-          recognitionRef.current.stop();
-        } catch {
-          // Recognition may already be stopped.
+  setVoiceMessage(voiceT("help"));
+  loadCrops();
+  loadOrders();
+  loadWeather();
+
+  return () => {
+    mountedRef.current = false;
+
+    // Invalidate any pending voice command.
+    voiceRequestIdRef.current += 1;
+
+    // Reset voice-processing flags.
+    voiceProcessingRef.current = false;
+    voiceCommandHandledRef.current = false;
+
+    // Stop the active microphone session.
+    try {
+      recognitionRef.current?.abort();
+    } catch (error) {
+      console.log("Voice cleanup:", error);
+    }
+
+    recognitionRef.current = null;
+
+    // Stop any ongoing spoken response.
+    if ("speechSynthesis" in window) {
+      window.speechSynthesis.cancel();
+    }
+  };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+}, []);
+
+    useEffect(() => {
+      setVoiceMessage(voiceT("help"));
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [language]);
+
+    useEffect(() => {
+      translateCropNames([...crops, ...nearbyCrops]);
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [crops, nearbyCrops, appLanguage]);
+
+    useEffect(() => {
+      let active = true;
+
+      const translateWeather = async () => {
+        if (!weather?.weather || appLanguage === "en") {
+          setWeatherDescription(weather?.weather || "");
+          return;
         }
+
+        const result = await translateText(
+          weather.weather,
+          appLanguage,
+          "auto"
+        );
+
+        if (active) setWeatherDescription(result);
+      };
+
+      translateWeather();
+
+      return () => {
+        active = false;
+      };
+    }, [weather, appLanguage]);
+
+    const scrollToCrops = () => {
+      document.getElementById("buyer-crops-section")?.scrollIntoView({
+        behavior: "smooth",
+        block: "start",
+      });
+    };
+
+    const scrollToTop = () => {
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    };
+
+    const resetCheckout = () => {
+      setCheckoutStep(0);
+      setSelectedCrop(null);
+      setSelectedQuantity("1");
+      setCheckoutError("");
+      setLastOrder(null);
+    };
+
+    const cancelCheckout = () => {
+      resetCheckout();
+      scrollToCrops();
+    };
+
+    const startCheckout = (crop, quantity = "1") => {
+      if (!getBuyerEmail()) {
+        speak(voiceT("loginAgain"), () => navigate("/login"));
+        return;
       }
+
+      if (!crop) {
+        speak(voiceT("noCrop"));
+        return;
+      }
+
+      setSelectedCrop(crop);
+      setSelectedQuantity(String(quantity));
+      setCheckoutError("");
+      setCheckoutStep(1);
 
       if ("speechSynthesis" in window) {
         window.speechSynthesis.cancel();
       }
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
 
-  useEffect(() => {
-    setVoiceMessage(voiceT("help"));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [language]);
-
-  useEffect(() => {
-    translateCropNames([...crops, ...nearbyCrops]);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [crops, nearbyCrops, appLanguage]);
-
-  useEffect(() => {
-    let active = true;
-
-    const translateWeather = async () => {
-      if (!weather?.weather || appLanguage === "en") {
-        setWeatherDescription(weather?.weather || "");
-        return;
-      }
-
-      const result = await translateText(
-        weather.weather,
-        appLanguage,
-        "auto"
-      );
-
-      if (active) setWeatherDescription(result);
+      window.scrollTo({ top: 0, behavior: "smooth" });
     };
 
-    translateWeather();
+    const validateQuantity = () => {
+      const quantity = Number(selectedQuantity);
+      const stock = Number(selectedCrop?.quantity);
+      const price = Number(selectedCrop?.price);
 
-    return () => {
-      active = false;
-    };
-  }, [weather, appLanguage]);
-
-  const scrollToCrops = () => {
-    document.getElementById("buyer-crops-section")?.scrollIntoView({
-      behavior: "smooth",
-      block: "start",
-    });
-  };
-
-  const scrollToTop = () => {
-    window.scrollTo({ top: 0, behavior: "smooth" });
-  };
-
-  const resetCheckout = () => {
-    setCheckoutStep(0);
-    setSelectedCrop(null);
-    setSelectedQuantity("1");
-    setCheckoutError("");
-    setLastOrder(null);
-  };
-
-  const cancelCheckout = () => {
-    resetCheckout();
-    scrollToCrops();
-  };
-
-  const startCheckout = (crop, quantity = "1") => {
-    if (!getBuyerEmail()) {
-      speak(voiceT("loginAgain"), () => navigate("/login"));
-      return;
-    }
-
-    if (!crop) {
-      speak(voiceT("noCrop"));
-      return;
-    }
-
-    setSelectedCrop(crop);
-    setSelectedQuantity(String(quantity));
-    setCheckoutError("");
-    setCheckoutStep(1);
-
-    if ("speechSynthesis" in window) {
-      window.speechSynthesis.cancel();
-    }
-
-    window.scrollTo({ top: 0, behavior: "smooth" });
-  };
-
-  const validateQuantity = () => {
-    const quantity = Number(selectedQuantity);
-    const stock = Number(selectedCrop?.quantity);
-    const price = Number(selectedCrop?.price);
-
-    if (!Number.isFinite(quantity) || quantity <= 0) {
-      setCheckoutError(voiceT("invalidQuantity"));
-      return false;
-    }
-
-    if (!Number.isFinite(stock) || stock < 0) {
-      setCheckoutError(voiceT("stockError"));
-      return false;
-    }
-
-    if (quantity > stock) {
-      setCheckoutError(
-        `${voiceT("onlyAvailable")} ${stock} ${voiceT("kgAvailable")}`
-      );
-      return false;
-    }
-
-    if (!Number.isFinite(price) || price < 0) {
-      setCheckoutError(voiceT("invalidPrice"));
-      return false;
-    }
-
-    return true;
-  };
-
-  const continueToAddress = () => {
-    setCheckoutError("");
-    if (!validateQuantity()) return;
-
-    setCheckoutStep(2);
-    window.scrollTo({ top: 0, behavior: "smooth" });
-  };
-
-  const updateAddress = (field, value) => {
-    setAddress((previous) => ({ ...previous, [field]: value }));
-  };
-
-  const fullDeliveryAddress = () => {
-    const location = [
-      address.house,
-      address.street,
-      address.city,
-      address.state,
-      address.pincode,
-    ]
-      .map((line) => line.trim())
-      .filter(Boolean)
-      .join(", ");
-
-    const instructions = address.instructions.trim();
-
-    return instructions
-      ? `${location}\n${T("deliveryInstructions")}: ${instructions}`
-      : location;
-  };
-
-  const validateAddress = () => {
-    const requiredFields = [
-      ["full_name", "enterNameError"],
-      ["phone", "enterPhoneError"],
-      ["house", "enterHouseError"],
-      ["street", "enterStreetError"],
-      ["city", "enterCityError"],
-      ["state", "enterStateError"],
-      ["pincode", "enterPincodeError"],
-    ];
-
-    for (const [field, messageKey] of requiredFields) {
-      if (!address[field].trim()) {
-        setCheckoutError(T(messageKey));
+      if (!Number.isFinite(quantity) || quantity <= 0) {
+        setCheckoutError(voiceT("invalidQuantity"));
         return false;
       }
-    }
 
-    const phoneDigits = address.phone.replace(/\D/g, "");
-
-    if (phoneDigits.length < 10 || phoneDigits.length > 15) {
-      setCheckoutError(T("invalidPhone"));
-      return false;
-    }
-
-    if (!/^\d{6}$/.test(address.pincode.trim())) {
-      setCheckoutError(T("invalidPincode"));
-      return false;
-    }
-
-    return true;
-  };
-
-  const continueToReview = () => {
-    setCheckoutError("");
-
-    if (!validateQuantity() || !validateAddress()) return;
-
-    setCheckoutStep(3);
-    window.scrollTo({ top: 0, behavior: "smooth" });
-  };
-
-  const placeOrder = async () => {
-    const email = getBuyerEmail();
-
-    if (!email) {
-      setCheckoutError(voiceT("loginAgain"));
-      return;
-    }
-
-    if (!selectedCrop || processingRef.current) return;
-    if (!validateQuantity() || !validateAddress()) return;
-
-    processingRef.current = true;
-    setProcessingOrder(true);
-    setCheckoutError("");
-
-    try {
-      const latest = await api.get("/crops");
-      const latestCrops = Array.isArray(latest.data)
-        ? latest.data
-        : Array.isArray(latest.data?.crops)
-        ? latest.data.crops
-        : [];
-
-      const currentCrop = latestCrops.find(
-        (item) => String(item.id) === String(selectedCrop.id)
-      );
-
-      if (!currentCrop) {
-        setCrops(latestCrops);
-        setCheckoutError(voiceT("unavailable"));
-        setCheckoutStep(1);
-        return;
+      if (!Number.isFinite(stock) || stock < 0) {
+        setCheckoutError(voiceT("stockError"));
+        return false;
       }
 
-      const quantity = Number(selectedQuantity);
-      const available = Number(currentCrop.quantity);
-      const price = Number(currentCrop.price);
-
-      if (!Number.isFinite(available) || available < 0 || quantity > available) {
-        setCrops(latestCrops);
-        setSelectedCrop(currentCrop);
-        setCheckoutError(voiceT("stockChanged"));
-        setCheckoutStep(1);
-        return;
+      if (quantity > stock) {
+        setCheckoutError(
+          `${voiceT("onlyAvailable")} ${stock} ${voiceT("kgAvailable")}`
+        );
+        return false;
       }
 
       if (!Number.isFinite(price) || price < 0) {
         setCheckoutError(voiceT("invalidPrice"));
+        return false;
+      }
+
+      return true;
+    };
+
+    const continueToAddress = () => {
+      setCheckoutError("");
+      if (!validateQuantity()) return;
+
+      setCheckoutStep(2);
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    };
+
+    const updateAddress = (field, value) => {
+      setAddress((previous) => ({ ...previous, [field]: value }));
+    };
+
+    const fullDeliveryAddress = () => {
+      const location = [
+        address.house,
+        address.street,
+        address.city,
+        address.state,
+        address.pincode,
+      ]
+        .map((line) => line.trim())
+        .filter(Boolean)
+        .join(", ");
+
+      const instructions = address.instructions.trim();
+
+      return instructions
+        ? `${location}\n${T("deliveryInstructions")}: ${instructions}`
+        : location;
+    };
+
+    const validateAddress = () => {
+      const requiredFields = [
+        ["full_name", "enterNameError"],
+        ["phone", "enterPhoneError"],
+        ["house", "enterHouseError"],
+        ["street", "enterStreetError"],
+        ["city", "enterCityError"],
+        ["state", "enterStateError"],
+        ["pincode", "enterPincodeError"],
+      ];
+
+      for (const [field, messageKey] of requiredFields) {
+        if (!address[field].trim()) {
+          setCheckoutError(T(messageKey));
+          return false;
+        }
+      }
+
+      const phoneDigits = address.phone.replace(/\D/g, "");
+
+      if (phoneDigits.length < 10 || phoneDigits.length > 15) {
+        setCheckoutError(T("invalidPhone"));
+        return false;
+      }
+
+      if (!/^\d{6}$/.test(address.pincode.trim())) {
+        setCheckoutError(T("invalidPincode"));
+        return false;
+      }
+
+      return true;
+    };
+
+    const continueToReview = () => {
+      setCheckoutError("");
+
+      if (!validateQuantity() || !validateAddress()) return;
+
+      setCheckoutStep(3);
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    };
+
+    const placeOrder = async () => {
+      const email = getBuyerEmail();
+
+      if (!email) {
+        setCheckoutError(voiceT("loginAgain"));
         return;
       }
 
-      const total = quantity * price;
-      const deliveryAddress = fullDeliveryAddress();
+      if (!selectedCrop || processingRef.current) return;
+      if (!validateQuantity() || !validateAddress()) return;
 
-      const response = await api.post("/place-order", {
-        buyer_email: email,
-        farmer_email: currentCrop.farmer_email,
-        crop_id: currentCrop.id,
-        quantity,
-        total_price: total,
-        delivery_address: deliveryAddress,
-        payment_method: "COD",
-        payment_status: "Pending",
-      });
+      processingRef.current = true;
+      setProcessingOrder(true);
+      setCheckoutError("");
 
-      setLastOrder({
-        id: response.data?.order_id || response.data?.id || null,
-        crop_name: currentCrop.crop_name,
-        quantity,
-        total,
-        delivery_address: deliveryAddress,
-        payment_method: "COD",
-        payment_status: "Pending",
-      });
+      try {
+        const latest = await api.get("/crops");
+        const latestCrops = Array.isArray(latest.data)
+          ? latest.data
+          : Array.isArray(latest.data?.crops)
+          ? latest.data.crops
+          : [];
 
-      setCheckoutStep(4);
-      await Promise.all([loadOrders(), loadCrops()]);
-      speak(voiceT("orderSuccess"));
-      window.scrollTo({ top: 0, behavior: "smooth" });
-    } catch (error) {
-      console.error("Order error:", error);
+        const currentCrop = latestCrops.find(
+          (item) => String(item.id) === String(selectedCrop.id)
+        );
 
-      const backendMessage =
-        error.response?.data?.message ||
-        error.response?.data?.error;
+        if (!currentCrop) {
+          setCrops(latestCrops);
+          setCheckoutError(voiceT("unavailable"));
+          setCheckoutStep(1);
+          return;
+        }
 
-      setCheckoutError(
-        backendMessage
-          ? await translateText(backendMessage, appLanguage)
-          : voiceT("orderFailed")
-      );
-    } finally {
-      processingRef.current = false;
-      setProcessingOrder(false);
-    }
-  };
+        const quantity = Number(selectedQuantity);
+        const available = Number(currentCrop.quantity);
+        const price = Number(currentCrop.price);
 
-  const buyCrop = (crop) => {
-    if (!getBuyerEmail()) {
-      speak(voiceT("loginAgain"), () => navigate("/login"));
-      return;
-    }
+        if (!Number.isFinite(available) || available < 0 || quantity > available) {
+          setCrops(latestCrops);
+          setSelectedCrop(currentCrop);
+          setCheckoutError(voiceT("stockChanged"));
+          setCheckoutStep(1);
+          return;
+        }
 
-    startCheckout(crop, "1");
-  };
+        if (!Number.isFinite(price) || price < 0) {
+          setCheckoutError(voiceT("invalidPrice"));
+          return;
+        }
 
-  const beginVoicePurchase = (crop, quantity) => {
-    const amount = Number(quantity);
-    const available = Number(crop?.quantity);
-    const price = Number(crop?.price);
+        const total = quantity * price;
+        const deliveryAddress = fullDeliveryAddress();
 
-    if (!crop) return speak(voiceT("noCrop"));
+        const response = await api.post("/place-order", {
+          buyer_email: email,
+          farmer_email: currentCrop.farmer_email,
+          crop_id: currentCrop.id,
+          quantity,
+          total_price: total,
+          delivery_address: deliveryAddress,
+          payment_method: "COD",
+          payment_status: "Pending",
+        });
 
-    if (!Number.isFinite(amount) || amount <= 0) {
-      return speak(voiceT("invalidQuantity"));
-    }
+        setLastOrder({
+          id: response.data?.order_id || response.data?.id || null,
+          crop_name: currentCrop.crop_name,
+          quantity,
+          total,
+          delivery_address: deliveryAddress,
+          payment_method: "COD",
+          payment_status: "Pending",
+        });
 
-    if (!Number.isFinite(available) || available < 0) {
-      return speak(voiceT("stockError"));
-    }
+        setCheckoutStep(4);
+        await Promise.all([loadOrders(), loadCrops()]);
+        speak(voiceT("orderSuccess"));
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      } catch (error) {
+        console.error("Order error:", error);
 
-    if (amount > available) {
-      return speak(
-        `${voiceT("onlyAvailable")} ${available} ${voiceT("kgAvailable")}`
-      );
-    }
+        const backendMessage =
+          error.response?.data?.message ||
+          error.response?.data?.error;
 
-    if (!Number.isFinite(price) || price < 0) {
-      return speak(voiceT("invalidPrice"));
-    }
+        setCheckoutError(
+          backendMessage
+            ? await translateText(backendMessage, appLanguage)
+            : voiceT("orderFailed")
+        );
+      } finally {
+        processingRef.current = false;
+        setProcessingOrder(false);
+      }
+    };
 
-    startCheckout(crop, String(amount));
+    const buyCrop = (crop) => {
+      if (!getBuyerEmail()) {
+        speak(voiceT("loginAgain"), () => navigate("/login"));
+        return;
+      }
 
-    const total = amount * price;
+      startCheckout(crop, "1");
+    };
 
-    const translatedCropName =
-  translatedCropNames[String(crop.id)] || crop.crop_name;
+    const beginVoicePurchase = (crop, quantity) => {
+      const amount = Number(quantity);
+      const available = Number(crop?.quantity);
+      const price = Number(crop?.price);
 
-const promptText =
-  appLanguage === "hi"
-    ? `आपने ${translatedCropName} ${amount} किलोग्राम चुना है। कुल कीमत ${total.toFixed(2)} रुपये है। अब डिलीवरी पता भरकर ऑर्डर पूरा करें।`
-    : appLanguage === "kn"
-    ? `ನೀವು ${translatedCropName} ${amount} ಕಿಲೋಗ್ರಾಂ ಆಯ್ಕೆ ಮಾಡಿದ್ದೀರಿ. ಒಟ್ಟು ಬೆಲೆ ${total.toFixed(2)} ರೂಪಾಯಿ. ಈಗ ಡೆಲಿವರಿ ವಿಳಾಸ ನೀಡಿ ಆರ್ಡರ್ ಪೂರ್ಣಗೊಳಿಸಿ.`
-    : `You selected ${amount} kilograms of ${translatedCropName}. The total is ${total.toFixed(2)} rupees. Please enter your delivery address to continue checkout.`;
+      if (!crop) return speak(voiceT("noCrop"));
 
-speak(promptText);
-  };
-  
-const handleVoiceCommand = async (spokenText) => {
-  const originalCommand = normalizeText(spokenText);
-  let command = originalCommand;
+      if (!Number.isFinite(amount) || amount <= 0) {
+        return speak(voiceT("invalidQuantity"));
+      }
 
-  setVoiceText(spokenText);
+      if (!Number.isFinite(available) || available < 0) {
+        return speak(voiceT("stockError"));
+      }
 
-  if (appLanguage !== "en") {
-    try {
-      const response = await api.post("/translate", {
-        text: spokenText,
-        source: appLanguage,
-        target: "en",
-      });
+      if (amount > available) {
+        return speak(
+          `${voiceT("onlyAvailable")} ${available} ${voiceT("kgAvailable")}`
+        );
+      }
 
-      command = normalizeText(response.data.translated);
-    } catch (error) {
-      console.error("Voice translation failed:", error);
-    }
-  }
+      if (!Number.isFinite(price) || price < 0) {
+        return speak(voiceT("invalidPrice"));
+      }
 
-  if (!command && !originalCommand) {
-    return speak(voiceT("notUnderstood"));
-  }
+      startCheckout(crop, String(amount));
 
-  const commands = [...new Set([command, originalCommand].filter(Boolean))];
+      const total = amount * price;
 
-  const showCropsCommands = [
-    "show available crops",
-    "show crops",
-    "show all crops",
-    "show all products",
-    "show available products",
-    "open marketplace",
-    "all crops",
-    "सभी फसलें दिखाओ",
-    "सभी फसल दिखाओ",
-    "सभी फसलें",
-    "सभी फसल",
-    "फसल दिखाओ",
-    "फसलें दिखाओ",
-    "उपलब्ध फसलें दिखाओ",
-    "सभी उत्पाद दिखाओ",
-    "ಎಲ್ಲಾ ಬೆಳೆಗಳನ್ನು ತೋರಿಸು",
-    "ಎಲ್ಲಾ ಬೆಳೆ ತೋರಿಸು",
-    "ಎಲ್ಲಾ ಬೆಳೆಗಳು",
-    "ಬೆಳೆಗಳನ್ನು ತೋರಿಸು",
-    "ಬೆಳೆ ತೋರಿಸು",
-    "ಲಭ್ಯವಿರುವ ಬೆಳೆಗಳನ್ನು ತೋರಿಸು",
-    "ಎಲ್ಲಾ ಉತ್ಪನ್ನಗಳನ್ನು ತೋರಿಸು",
-  ];
+      const translatedCropName =
+    translatedCropNames[String(crop.id)] || crop.crop_name;
 
-  if (
-    commands.some(
-      (text) =>
-        /\bhelp\b|\bwhat can you do\b|\bvoice commands\b|\bcommands\b/.test(text) ||
-        text.includes("मदद") ||
-        text.includes("सहायता") ||
-        text.includes("ಸಹಾಯ")
-    )
-  ) {
-    return speak(voiceT("help"));
-  }
+  const promptText =
+    appLanguage === "hi"
+      ? `आपने ${translatedCropName} ${amount} किलोग्राम चुना है। कुल कीमत ${total.toFixed(2)} रुपये है। अब डिलीवरी पता भरकर ऑर्डर पूरा करें।`
+      : appLanguage === "kn"
+      ? `ನೀವು ${translatedCropName} ${amount} ಕಿಲೋಗ್ರಾಂ ಆಯ್ಕೆ ಮಾಡಿದ್ದೀರಿ. ಒಟ್ಟು ಬೆಲೆ ${total.toFixed(2)} ರೂಪಾಯಿ. ಈಗ ಡೆಲಿವರಿ ವಿಳಾಸ ನೀಡಿ ಆರ್ಡರ್ ಪೂರ್ಣಗೊಳಿಸಿ.`
+      : `You selected ${amount} kilograms of ${translatedCropName}. The total is ${total.toFixed(2)} rupees. Please enter your delivery address to continue checkout.`;
 
-  
-// Weather command - shared by buyers and farmers
-if (
-  commands.some(
-    (text) =>
-      text.includes("weather") ||
-      text.includes("मौसम") ||
-      text.includes("ಹವಾಮಾನ")
-  )
-) {
-  speak(voiceT("openingWeather"), () => {
-    navigate("/weather");
-  });
-  return;
-}
+  speak(promptText);
+    };
+    
+  const handleVoiceCommand = async (spokenText) => {
+      if (voiceProcessingRef.current) return;
 
-// My Orders command - buyer only
-if (
-  commands.some(
-    (text) =>
-      text.includes("my orders") ||
-      text.includes("show orders") ||
-      text.includes("show my order") ||
-      text.includes("track my order") ||
-      text.includes("order status") ||
-      text.includes("मेरे ऑर्डर") ||
-      text.includes("ऑर्डर दिखाओ") ||
-      text.includes("ನನ್ನ ಆರ್ಡರ್") ||
-      text.includes("ಆರ್ಡರ್ ತೋರಿಸು")
-  )
-) {
-  const role = sessionStorage.getItem("userRole")?.toLowerCase();
+  const requestId = ++voiceRequestIdRef.current;
+  voiceProcessingRef.current = true;
 
-  if (role !== "buyer") {
-    speak("This option is available for buyers only.");
-    return;
-  }
+  const isRequestActive = () =>
+    mountedRef.current &&
+    requestId === voiceRequestIdRef.current;
 
-  speak(voiceT("openingOrders"), () => {
-    navigate("/buyer-orders");
-  });
-  return;
-}
+  try {
+    const originalCommand = normalizeText(spokenText);
+    let command = originalCommand;
 
-  if (
-    commands.some(
-      (text) =>
-        text.includes("my profile") ||
-        text.includes("open profile") ||
-        text.includes("प्रोफाइल") ||
-        text.includes("ನನ್ನ ಪ್ರೊಫೈಲ್")
-    )
-  ) {
-    speak(voiceT("openingProfile"), () => navigate("/profile"));
-    return;
-  }
+    setVoiceText(spokenText);
 
-  
-if (
-  commands.some(
-    (text) =>
-      text.includes("open dashboard") ||
-      text.includes("go to dashboard") ||
-      text === "dashboard" ||
-      text === "home" ||
-      text.includes("मुख्य पृष्ठ") ||
-      text.includes("डैशबोर्ड") ||
-      text.includes("ಡ್ಯಾಶ್‌ಬೋರ್ಡ್")
-  )
-) {
-  const role = sessionStorage.getItem("userRole")?.toLowerCase();
+    if (appLanguage !== "en") {
+      try {
+        const response = await api.post("/translate", {
+          text: spokenText,
+          source: appLanguage,
+          target: "en",
+        });
 
-  if (role !== "buyer") {
-    speak("You are not logged in as a buyer.");
-    return;
-  }
-
-  navigate("/buyer-dashboard");
-  return speak(voiceT("dashboard"));
-}
-
-
-  const shouldShowCrops = commands.some((text) =>
-    showCropsCommands.some((phrase) =>
-      text.includes(normalizeText(phrase))
-    )
-  );
-
-  if (shouldShowCrops) {
-    setSearch("");
-    scrollToCrops();
-    return speak(voiceT("showCrops"));
-  }
-
-  // Purchase command patterns for English, Hindi and Kannada.
-  const purchasePatterns = [
-    {
-      regex: /^(?:buy|order|purchase|get)\s+(\d+(?:\.\d+)?)\s*(?:kg|kgs|kilograms?|kilos?)\s+(?:of\s+)?(.+)$/,
-      quantityFirst: true,
-    },
-    {
-      regex: /^(\d+(?:\.\d+)?)\s*(?:kg|kgs|kilograms?|kilos?)\s+(.+?)(?:\s+(?:buy|order|purchase|get))?$/,
-      quantityFirst: true,
-    },
-    {
-      regex: /^(\d+(?:\.\d+)?)\s*(?:किलो|किलोग्राम|केजी)\s+(.+?)(?:\s*(?:खरीदो|खरीदें|खरीदना है|ऑर्डर करो|मंगाओ))?$/,
-      quantityFirst: true,
-    },
-    {
-      regex: /^(.+?)\s+(\d+(?:\.\d+)?)\s*(?:किलो|किलोग्राम|केजी)\s*(?:खरीदो|खरीदें|ऑर्डर करो|मंगाओ)$/,
-      quantityFirst: false,
-    },
-    {
-      regex: /^(?:खरीदो|खरीदें|ऑर्डर करो|मंगाओ)\s+(\d+(?:\.\d+)?)\s*(?:किलो|किलोग्राम|केजी)\s+(.+)$/,
-      quantityFirst: true,
-    },
-    {
-      regex: /^(\d+(?:\.\d+)?)\s*(?:ಕೆಜಿ|ಕಿಲೋ|ಕಿಲೋಗ್ರಾಂ)\s+(.+?)(?:\s*(?:ಖರೀದಿಸು|ಖರೀದಿಸಿ|ಖರೀದಿಸಬೇಕು|ಆರ್ಡರ್ ಮಾಡು))?$/,
-      quantityFirst: true,
-    },
-    {
-      regex: /^(.+?)\s+(\d+(?:\.\d+)?)\s*(?:ಕೆಜಿ|ಕಿಲೋ|ಕಿಲೋಗ್ರಾಂ)\s*(?:ಖರೀದಿಸು|ಖರೀದಿಸಿ|ಆರ್ಡರ್ ಮಾಡು)$/,
-      quantityFirst: false,
-    },
-    {
-      regex: /^(?:ಖರೀದಿಸು|ಖರೀದಿಸಿ|ಆರ್ಡರ್ ಮಾಡು)\s+(\d+(?:\.\d+)?)\s*(?:ಕೆಜಿ|ಕಿಲೋ|ಕಿಲೋಗ್ರಾಂ)\s+(.+)$/,
-      quantityFirst: true,
-    },
-  ];
-
-  let purchaseMatch = null;
-  let matchedPattern = null;
-  let matchedCommand = "";
-
-  for (const candidate of commands) {
-    for (const pattern of purchasePatterns) {
-      const match = candidate.match(pattern.regex);
-
-      if (match) {
-        purchaseMatch = match;
-        matchedPattern = pattern;
-        matchedCommand = candidate;
-        break;
+        command = normalizeText(response.data.translated);
+      } catch (error) {
+        console.error("Voice translation failed:", error);
       }
     }
+    if (!isRequestActive()) return;
 
-    if (purchaseMatch) break;
-  }
-
-  if (purchaseMatch) {
-    const quantity = Number(
-      matchedPattern.quantityFirst
-        ? purchaseMatch[1]
-        : purchaseMatch[2]
-    );
-
-    let cropName = matchedPattern.quantityFirst
-      ? purchaseMatch[2]
-      : purchaseMatch[1];
-
-    cropName = cropName
-      .replace(/\b(please|now|for me|of|buy|order|purchase|get)\b/g, "")
-      .replace(
-        /खरीदो|खरीदें|खरीदना है|खरीदना|ऑर्डर करो|मंगाओ|कृपया|प्लीज/g,
-        ""
-      )
-      .replace(
-        /ಖರೀದಿಸು|ಖರೀದಿಸಿ|ಖರೀದಿಸಬೇಕು|ಆರ್ಡರ್ ಮಾಡು|ದಯವಿಟ್ಟು/g,
-        ""
-      )
-      .replace(/^(का|की|के)\s+/g, "")
-      .replace(/\s+/g, " ")
-      .trim();
-
-    if (!quantity || quantity <= 0 || !cropName) {
+    if (!command && !originalCommand) {
       return speak(voiceT("notUnderstood"));
     }
 
-    const crop = await findCropByVoice(cropName);
+    const commands = [...new Set([command, originalCommand].filter(Boolean))];
 
-    if (!crop) {
-      setSearch(cropName);
-      scrollToCrops();
-      return speak(voiceT("noCrop"));
-    }
+    const showCropsCommands = [
+      "show available crops",
+      "show crops",
+      "show all crops",
+      "show all products",
+      "show available products",
+      "open marketplace",
+      "all crops",
+      "सभी फसलें दिखाओ",
+      "सभी फसल दिखाओ",
+      "सभी फसलें",
+      "सभी फसल",
+      "फसल दिखाओ",
+      "फसलें दिखाओ",
+      "उपलब्ध फसलें दिखाओ",
+      "सभी उत्पाद दिखाओ",
+      "ಎಲ್ಲಾ ಬೆಳೆಗಳನ್ನು ತೋರಿಸು",
+      "ಎಲ್ಲಾ ಬೆಳೆ ತೋರಿಸು",
+      "ಎಲ್ಲಾ ಬೆಳೆಗಳು",
+      "ಬೆಳೆಗಳನ್ನು ತೋರಿಸು",
+      "ಬೆಳೆ ತೋರಿಸು",
+      "ಲಭ್ಯವಿರುವ ಬೆಳೆಗಳನ್ನು ತೋರಿಸು",
+      "ಎಲ್ಲಾ ಉತ್ಪನ್ನಗಳನ್ನು ತೋರಿಸು",
+    ];
 
-    return beginVoicePurchase(crop, quantity);
-  }
-
-  // Search commands.
-  const searchPatterns = [
-    /^(?:can you\s+)?(?:search for|search|find|find me|show me|look for)\s+(.+)$/,
-    /^i want\s+(.+)$/,
-    /^i am looking for\s+(.+)$/,
-    /^where can i find\s+(.+)$/,
-    /^(?:खोजो|ढूंढो|ढूँढो|खोजिए|खोजें|मुझे दिखाओ|मुझे चाहिए)\s+(.+)$/,
-    /^(?:ಹುಡುಕು|ಹುಡುಕಿ|ಹುಡುಕಿಕೊಡು|ಹುಡುಕಿ ಕೊಡಿ|ನನಗೆ ಬೇಕು|ತೋರಿಸು)\s+(.+)$/,
-  ];
-
-  let searchTerm = "";
-
-  for (const candidate of commands) {
-    for (const pattern of searchPatterns) {
-      const match = candidate.match(pattern);
-
-      if (match?.[1]) {
-        searchTerm = match[1].trim();
-        break;
-      }
-    }
-
-    if (searchTerm) break;
-  }
-
-  // Dynamically match any crop from the database.
-  if (!searchTerm) {
-    const cropMatches = await Promise.all(
-      crops.map(async (crop) => ({
-        crop,
-        names: await getCropVoiceNames(crop),
-      }))
-    );
-
-    const matchingCrop = cropMatches
-      .filter(({ names }) =>
-        names.some((name) =>
-          commands.some(
-            (text) => text === name || text.includes(name)
-          )
-        )
+    if (
+      commands.some(
+        (text) =>
+          /\bhelp\b|\bwhat can you do\b|\bvoice commands\b|\bcommands\b/.test(text) ||
+          text.includes("मदद") ||
+          text.includes("सहायता") ||
+          text.includes("ಸಹಾಯ")
       )
-      .sort((a, b) => {
-        const aLength = Math.max(
-          ...a.names.map((name) => name.length)
-        );
-        const bLength = Math.max(
-          ...b.names.map((name) => name.length)
-        );
-
-        return bLength - aLength;
-      })[0];
-
-    if (matchingCrop) {
-      searchTerm = matchingCrop.crop.crop_name;
-    }
-  }
-
-  if (searchTerm) {
-    const crop = await findCropByVoice(searchTerm);
-    const term = crop?.crop_name || searchTerm;
-
-    setSearch(term);
-    scrollToCrops();
-
-    const response =
-      appLanguage === "hi"
-        ? `${term} खोज रही हूँ।`
-        : appLanguage === "kn"
-        ? `${term} ಹುಡುಕುತ್ತಿದ್ದೇನೆ.`
-        : `${voiceT("searching")} ${term}.`;
-
-    return speak(response);
-  }
-
-  return speak(voiceT("notUnderstood"));
-};
-
-  const startVoiceAssistant = async () => {
-    if (listening || processingOrder) return;
-
-    if ("speechSynthesis" in window) {
-      window.speechSynthesis.cancel();
+    ) {
+      return speak(voiceT("help"));
     }
 
-    const SpeechRecognitionAPI =
-      window.SpeechRecognition || window.webkitSpeechRecognition;
+    
+  // Weather command - shared by buyers and farmers
+  if (
+    commands.some(
+      (text) =>
+        text.includes("weather") ||
+        text.includes("मौसम") ||
+        text.includes("ಹವಾಮಾನ")
+    )
+  ) {
+    speak(voiceT("openingWeather"), () => {
+      navigate("/weather");
+    });
+    return;
+  }
 
-    if (!SpeechRecognitionAPI) {
-      speak(voiceT("voiceUnavailable"));
+  // My Orders command - buyer only
+  if (
+    commands.some(
+      (text) =>
+        text.includes("my orders") ||
+        text.includes("show orders") ||
+        text.includes("show my order") ||
+        text.includes("track my order") ||
+        text.includes("order status") ||
+        text.includes("मेरे ऑर्डर") ||
+        text.includes("ऑर्डर दिखाओ") ||
+        text.includes("ನನ್ನ ಆರ್ಡರ್") ||
+        text.includes("ಆರ್ಡರ್ ತೋರಿಸು")
+    )
+  ) {
+    const role = sessionStorage.getItem("userRole")?.toLowerCase();
+
+    if (role !== "buyer") {
+      speak("This option is available for buyers only.");
       return;
     }
 
-    const recognition = new SpeechRecognitionAPI();
-    recognitionRef.current = recognition;
-    recognition.lang = language;
-    recognition.continuous = false;
-    recognition.interimResults = false;
-    recognition.maxAlternatives = 1;
+    speak(voiceT("openingOrders"), () => {
+      navigate("/buyer-orders");
+    });
+    return;
+  }
 
-    recognition.onstart = () => {
-      setListening(true);
-      setVoiceMessage(voiceT("listening"));
-    };
+    if (
+      commands.some(
+        (text) =>
+          text.includes("my profile") ||
+          text.includes("open profile") ||
+          text.includes("प्रोफाइल") ||
+          text.includes("ನನ್ನ ಪ್ರೊಫೈಲ್")
+      )
+    ) {
+      speak(voiceT("openingProfile"), () => navigate("/profile"));
+      return;
+    }
 
-    recognition.onresult = (event) => {
-      const spokenText =
-        event.results[event.resultIndex]?.[0]?.transcript?.trim() || "";
+    
+  if (
+    commands.some(
+      (text) =>
+        text.includes("open dashboard") ||
+        text.includes("go to dashboard") ||
+        text === "dashboard" ||
+        text === "home" ||
+        text.includes("मुख्य पृष्ठ") ||
+        text.includes("डैशबोर्ड") ||
+        text.includes("ಡ್ಯಾಶ್‌ಬೋರ್ಡ್")
+    )
+  ) {
+    const role = sessionStorage.getItem("userRole")?.toLowerCase();
 
-      if (spokenText) handleVoiceCommand(spokenText);
-      else speak(voiceT("noSpeech"));
-    };
+    if (role !== "buyer") {
+      speak("You are not logged in as a buyer.");
+      return;
+    }
 
-    recognition.onerror = (event) => {
-      console.error("Voice recognition error:", event.error);
-      setListening(false);
+    navigate("/buyer-dashboard");
+    return speak(voiceT("dashboard"));
+  }
 
-      if (
-        event.error === "not-allowed" ||
-        event.error === "service-not-allowed"
-      ) {
-        speak(voiceT("micDenied"));
-      } else if (event.error === "no-speech") {
-        speak(voiceT("noSpeech"));
-      } else {
-        speak(voiceT("notUnderstood"));
+
+    const shouldShowCrops = commands.some((text) =>
+      showCropsCommands.some((phrase) =>
+        text.includes(normalizeText(phrase))
+      )
+    );
+
+    if (shouldShowCrops) {
+      setSearch("");
+      scrollToCrops();
+      return speak(voiceT("showCrops"));
+    }
+
+    // Purchase command patterns for English, Hindi and Kannada.
+    const purchasePatterns = [
+      {
+        regex: /^(?:buy|order|purchase|get)\s+(\d+(?:\.\d+)?)\s*(?:kg|kgs|kilograms?|kilos?)\s+(?:of\s+)?(.+)$/,
+        quantityFirst: true,
+      },
+      {
+        regex: /^(\d+(?:\.\d+)?)\s*(?:kg|kgs|kilograms?|kilos?)\s+(.+?)(?:\s+(?:buy|order|purchase|get))?$/,
+        quantityFirst: true,
+      },
+      {
+        regex: /^(\d+(?:\.\d+)?)\s*(?:किलो|किलोग्राम|केजी)\s+(.+?)(?:\s*(?:खरीदो|खरीदें|खरीदना है|ऑर्डर करो|मंगाओ))?$/,
+        quantityFirst: true,
+      },
+      {
+        regex: /^(.+?)\s+(\d+(?:\.\d+)?)\s*(?:किलो|किलोग्राम|केजी)\s*(?:खरीदो|खरीदें|ऑर्डर करो|मंगाओ)$/,
+        quantityFirst: false,
+      },
+      {
+        regex: /^(?:खरीदो|खरीदें|ऑर्डर करो|मंगाओ)\s+(\d+(?:\.\d+)?)\s*(?:किलो|किलोग्राम|केजी)\s+(.+)$/,
+        quantityFirst: true,
+      },
+      {
+        regex: /^(\d+(?:\.\d+)?)\s*(?:ಕೆಜಿ|ಕಿಲೋ|ಕಿಲೋಗ್ರಾಂ)\s+(.+?)(?:\s*(?:ಖರೀದಿಸು|ಖರೀದಿಸಿ|ಖರೀದಿಸಬೇಕು|ಆರ್ಡರ್ ಮಾಡು))?$/,
+        quantityFirst: true,
+      },
+      {
+        regex: /^(.+?)\s+(\d+(?:\.\d+)?)\s*(?:ಕೆಜಿ|ಕಿಲೋ|ಕಿಲೋಗ್ರಾಂ)\s*(?:ಖರೀದಿಸು|ಖರೀದಿಸಿ|ಆರ್ಡರ್ ಮಾಡು)$/,
+        quantityFirst: false,
+      },
+      {
+        regex: /^(?:ಖರೀದಿಸು|ಖರೀದಿಸಿ|ಆರ್ಡರ್ ಮಾಡು)\s+(\d+(?:\.\d+)?)\s*(?:ಕೆಜಿ|ಕಿಲೋ|ಕಿಲೋಗ್ರಾಂ)\s+(.+)$/,
+        quantityFirst: true,
+      },
+    ];
+
+    let purchaseMatch = null;
+    let matchedPattern = null;
+    let matchedCommand = "";
+
+    for (const candidate of commands) {
+      for (const pattern of purchasePatterns) {
+        const match = candidate.match(pattern.regex);
+
+        if (match) {
+          purchaseMatch = match;
+          matchedPattern = pattern;
+          matchedCommand = candidate;
+          break;
+        }
       }
-    };
 
-    recognition.onend = () => setListening(false);
+      if (purchaseMatch) break;
+    }
 
-    try {
-      recognition.start();
-    } catch (error) {
-      console.error("Unable to start recognition:", error);
-      setListening(false);
+    if (purchaseMatch) {
+      const quantity = Number(
+        matchedPattern.quantityFirst
+          ? purchaseMatch[1]
+          : purchaseMatch[2]
+      );
+
+      let cropName = matchedPattern.quantityFirst
+        ? purchaseMatch[2]
+        : purchaseMatch[1];
+
+      cropName = cropName
+        .replace(/\b(please|now|for me|of|buy|order|purchase|get)\b/g, "")
+        .replace(
+          /खरीदो|खरीदें|खरीदना है|खरीदना|ऑर्डर करो|मंगाओ|कृपया|प्लीज/g,
+          ""
+        )
+        .replace(
+          /ಖರೀದಿಸು|ಖರೀದಿಸಿ|ಖರೀದಿಸಬೇಕು|ಆರ್ಡರ್ ಮಾಡು|ದಯವಿಟ್ಟು/g,
+          ""
+        )
+        .replace(/^(का|की|के)\s+/g, "")
+        .replace(/\s+/g, " ")
+        .trim();
+
+      if (!quantity || quantity <= 0 || !cropName) {
+        return speak(voiceT("notUnderstood"));
+      }
+
+      const crop = await findCropByVoice(cropName);
+      if (!isRequestActive()) return;
+
+      if (!crop) {
+        setSearch(cropName);
+        scrollToCrops();
+        return speak(voiceT("noCrop"));
+      }
+
+      return beginVoicePurchase(crop, quantity);
+    }
+
+    // Search commands.
+    const searchPatterns = [
+      /^(?:can you\s+)?(?:search for|search|find|find me|show me|look for)\s+(.+)$/,
+      /^i want\s+(.+)$/,
+      /^i am looking for\s+(.+)$/,
+      /^where can i find\s+(.+)$/,
+      /^(?:खोजो|ढूंढो|ढूँढो|खोजिए|खोजें|मुझे दिखाओ|मुझे चाहिए)\s+(.+)$/,
+      /^(?:ಹುಡುಕು|ಹುಡುಕಿ|ಹುಡುಕಿಕೊಡು|ಹುಡುಕಿ ಕೊಡಿ|ನನಗೆ ಬೇಕು|ತೋರಿಸು)\s+(.+)$/,
+    ];
+
+    let searchTerm = "";
+
+    for (const candidate of commands) {
+      for (const pattern of searchPatterns) {
+        const match = candidate.match(pattern);
+
+        if (match?.[1]) {
+          searchTerm = match[1].trim();
+          break;
+        }
+      }
+
+      if (searchTerm) break;
+    }
+
+    // Dynamically match any crop from the database.
+    if (!searchTerm) {
+      const cropMatches = await Promise.all(
+        crops.map(async (crop) => ({
+          crop,
+          names: await getCropVoiceNames(crop),
+        }))
+      );
+      if (!isRequestActive()) return;
+
+      const matchingCrop = cropMatches
+        .filter(({ names }) =>
+          names.some((name) =>
+            commands.some(
+              (text) => text === name || text.includes(name)
+            )
+          )
+        )
+        .sort((a, b) => {
+          const aLength = Math.max(
+            ...a.names.map((name) => name.length)
+          );
+          const bLength = Math.max(
+            ...b.names.map((name) => name.length)
+          );
+
+          return bLength - aLength;
+        })[0];
+
+      if (matchingCrop) {
+        searchTerm = matchingCrop.crop.crop_name;
+      }
+    }
+
+    if (searchTerm) {
+      const crop = await findCropByVoice(searchTerm);
+      if (!isRequestActive()) return;
+      const term = crop?.crop_name || searchTerm;
+
+      setSearch(term);
+      scrollToCrops();
+
+      const response =
+        appLanguage === "hi"
+          ? `${term} खोज रही हूँ।`
+          : appLanguage === "kn"
+          ? `${term} ಹುಡುಕುತ್ತಿದ್ದೇನೆ.`
+          : `${voiceT("searching")} ${term}.`;
+
+      return speak(response);
+    }
+
+        return speak(voiceT("notUnderstood"));
+  } catch (error) {
+    console.error("Voice command processing failed:", error);
+
+    if (isRequestActive()) {
       speak(voiceT("notUnderstood"));
     }
-  };
-
-  const logout = () => {
-    if ("speechSynthesis" in window) {
-      window.speechSynthesis.cancel();
+  } finally {
+    if (requestId === voiceRequestIdRef.current) {
+      voiceProcessingRef.current = false;
     }
+  }
+};
 
-    sessionStorage.clear();
+   const startVoiceAssistant = async () => {
+  if (
+  listening ||
+  processingOrder ||
+  voiceProcessingRef.current ||
+  recognitionRef.current
+) return;
 
-    localStorage.removeItem("userEmail");
-    localStorage.removeItem("userName");
-    localStorage.removeItem("userRole");
-    localStorage.removeItem("email");
-    localStorage.removeItem("name");
+  if ("speechSynthesis" in window) {
+    window.speechSynthesis.cancel();
+  }
 
-    navigate("/login");
+  const SpeechRecognitionAPI =
+    window.SpeechRecognition ||
+    window.webkitSpeechRecognition;
+
+  if (!SpeechRecognitionAPI) {
+    speak(voiceT("voiceUnavailable"));
+    return;
+  }
+
+  const recognition = new SpeechRecognitionAPI();
+
+  const voiceLanguageMap = {
+    en: "en-IN",
+    hi: "hi-IN",
+    kn: "kn-IN",
   };
 
-  const filtered = crops.filter((crop) =>
-    normalizeText(crop.crop_name).includes(normalizeText(search))
-  );
+  recognition.lang = voiceLanguageMap[appLanguage] || "en-IN";
+  recognition.continuous = false;
+  recognition.interimResults = false;
+  recognition.maxAlternatives = 5;
 
-  const subtotal =
-    Number(selectedCrop?.price || 0) * Number(selectedQuantity || 0);
+  recognitionRef.current = recognition;
+  voiceCommandHandledRef.current = false;
 
-  const StepHeader = ({ number, title, description }) => (
-    <div className="flex gap-3 items-start">
-      <div className="h-10 w-10 rounded-full bg-green-100 text-green-800 flex items-center justify-center font-bold shrink-0">
-        {number}
-      </div>
-      <div>
-        <h2 className="text-xl font-bold text-gray-800">{title}</h2>
-        <p className="text-sm text-gray-500 mt-1">{description}</p>
-      </div>
-    </div>
-  );
+  recognition.onstart = () => {
+  if (recognitionRef.current !== recognition) return;
 
-  const renderCheckout = () => {
-    if (checkoutStep === 0) return null;
+  setListening(true);
+  setVoiceMessage(voiceT("listening"));
+};
 
-    if (checkoutStep === 4) {
-      return (
-        <div className="max-w-3xl mx-auto px-6 lg:px-10 py-10">
-          <div className="bg-white rounded-3xl shadow-lg border border-green-100 p-8 text-center">
-            <CheckCircle size={64} className="text-green-600 mx-auto" />
-            <h2 className="text-3xl font-bold text-gray-800 mt-4">
-              {T("orderSuccessTitle")}
-            </h2>
-            <p className="text-gray-600 mt-2">
-              {T("orderSuccessDescription")}
-            </p>
+recognition.onresult = async (event) => {
+  if (
+    recognitionRef.current !== recognition ||
+    voiceCommandHandledRef.current
+  ) {
+    return;
+  }
 
-            {lastOrder && (
-              <div className="mt-6 text-left bg-green-50 rounded-2xl p-5 space-y-2">
-                {lastOrder.id && (
-                  <p>
-                    <strong>{T("orderId")}:</strong> {lastOrder.id}
-                  </p>
-                )}
-                <p>
-                  <strong>{T("crop")}:</strong> {cropDisplayName(selectedCrop) || lastOrder.crop_name}
-                </p>
-                <p>
-                  <strong>{T("quantity")}:</strong> {lastOrder.quantity} Kg
-                </p>
-                <p>
-                  <strong>{T("total")}:</strong> ₹{lastOrder.total.toFixed(2)}
-                </p>
-                <p>
-                  <strong>{T("payment")}:</strong> {T("cod")}
-                </p>
-                <p>
-                  <strong>{T("paymentStatus")}:</strong> {T("pending")}
-                </p>
-                <p>
-                  <strong>{T("deliveryAddressLabel")}:</strong>
-                </p>
-                <p className="whitespace-pre-line text-gray-700">
-                  {lastOrder.delivery_address}
-                </p>
-              </div>
-            )}
+  const result = event.results[event.resultIndex];
 
-            <div className="flex flex-col sm:flex-row justify-center gap-3 mt-8">
-              <button
-                onClick={() => {
-                  resetCheckout();
-                  scrollToCrops();
-                }}
-                className="rounded-xl bg-green-600 hover:bg-green-700 text-white font-semibold px-6 py-3"
-              >
-                {T("continueShopping")}
-              </button>
-              <button
-                onClick={() => navigate("/buyer-orders")}
-                className="rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold px-6 py-3"
-              >
-                {T("trackOrder")}
-              </button>
-            </div>
-          </div>
+  const spokenText = result?.[0]?.transcript?.trim() || "";
+
+  if (!spokenText) {
+    speak(voiceT("noSpeech"));
+    return;
+  }
+
+  voiceCommandHandledRef.current = true;
+  setVoiceText(spokenText);
+
+  try {
+    await handleVoiceCommand(spokenText);
+  } catch (error) {
+    console.error("Voice command processing failed:", error);
+    speak(voiceT("notUnderstood"));
+  }
+};
+
+recognition.onerror = (event) => {
+  if (recognitionRef.current !== recognition) return;
+
+  console.error("Voice recognition error:", event.error);
+
+  if (
+    event.error === "not-allowed" ||
+    event.error === "service-not-allowed"
+  ) {
+    speak(voiceT("micDenied"));
+  } else if (event.error === "no-speech") {
+    speak(voiceT("noSpeech"));
+  } else if (event.error === "network") {
+    speak(voiceT("notUnderstood"));
+  } else if (event.error !== "aborted") {
+    speak(voiceT("notUnderstood"));
+  }
+};
+
+recognition.onend = () => {
+  if (recognitionRef.current !== recognition) return;
+
+  recognitionRef.current = null;
+  setListening(false);
+};
+
+try {
+  recognition.start();
+} catch (error) {
+  console.error("Could not start voice recognition:", error);
+
+  if (recognitionRef.current === recognition) {
+    recognitionRef.current = null;
+  }
+
+    setListening(false);
+  speak(voiceT("notUnderstood"));
+  }
+};                                                 
+
+    const logout = () => {
+      voiceRequestIdRef.current += 1;
+voiceProcessingRef.current = false;
+voiceCommandHandledRef.current = false;
+
+const activeRecognition = recognitionRef.current;
+recognitionRef.current = null;
+
+try {
+  activeRecognition?.abort();
+} catch (error) {
+  console.log("Logout voice cleanup:", error);
+}
+
+setListening(false);
+
+if ("speechSynthesis" in window) {
+  window.speechSynthesis.cancel();
+}
+      if ("speechSynthesis" in window) {
+        window.speechSynthesis.cancel();
+      }
+
+      sessionStorage.clear();
+
+      localStorage.removeItem("userEmail");
+      localStorage.removeItem("userName");
+      localStorage.removeItem("userRole");
+      localStorage.removeItem("email");
+      localStorage.removeItem("name");
+
+      navigate("/login");
+    };
+
+    const filtered = crops.filter((crop) =>
+      normalizeText(crop.crop_name).includes(normalizeText(search))
+    );
+
+    const subtotal =
+      Number(selectedCrop?.price || 0) * Number(selectedQuantity || 0);
+
+    const StepHeader = ({ number, title, description }) => (
+      <div className="flex gap-3 items-start">
+        <div className="h-10 w-10 rounded-full bg-green-100 text-green-800 flex items-center justify-center font-bold shrink-0">
+          {number}
         </div>
-      );
-    }
+        <div>
+          <h2 className="text-xl font-bold text-gray-800">{title}</h2>
+          <p className="text-sm text-gray-500 mt-1">{description}</p>
+        </div>
+      </div>
+    );
 
-    return (
-      <div className="max-w-4xl mx-auto px-6 lg:px-10 py-8">
-        <button
-          onClick={cancelCheckout}
-          className="flex items-center gap-2 text-green-700 hover:text-green-900 font-semibold mb-6"
-        >
-          <ArrowLeft size={18} />
-          {T("backMarketplace")}
-        </button>
+    const renderCheckout = () => {
+      if (checkoutStep === 0) return null;
 
-        <div className="bg-white rounded-3xl shadow-lg border border-gray-100 p-6 md:p-8">
-          <div className="flex flex-wrap gap-2 mb-8">
-            {[
-              T("selectQuantity"),
-              T("deliveryAddress"),
-              T("reviewPayment"),
-            ].map((step, index) => (
-              <div
-                key={index}
-                className={`px-3 py-2 rounded-full text-sm font-semibold ${
-                  checkoutStep === index + 1
-                    ? "bg-green-700 text-white"
-                    : checkoutStep > index + 1
-                    ? "bg-green-100 text-green-800"
-                    : "bg-gray-100 text-gray-500"
-                }`}
-              >
-                {index + 1}. {step}
-              </div>
-            ))}
-          </div>
+      if (checkoutStep === 4) {
+        return (
+          <div className="max-w-3xl mx-auto px-6 lg:px-10 py-10">
+            <div className="bg-white rounded-3xl shadow-lg border border-green-100 p-8 text-center">
+              <CheckCircle size={64} className="text-green-600 mx-auto" />
+              <h2 className="text-3xl font-bold text-gray-800 mt-4">
+                {T("orderSuccessTitle")}
+              </h2>
+              <p className="text-gray-600 mt-2">
+                {T("orderSuccessDescription")}
+              </p>
 
-          {checkoutError && (
-            <div className="bg-red-50 border border-red-200 text-red-700 rounded-xl p-4 mb-6">
-              {checkoutError}
-            </div>
-          )}
-
-          {checkoutStep === 1 && (
-            <div className="space-y-6">
-              <StepHeader
-                number="1"
-                title={T("selectQuantityTitle")}
-                description={T("selectQuantityDescription")}
-              />
-
-              {selectedCrop && (
-                <div className="flex gap-4 bg-gray-50 rounded-2xl p-4">
-                  {selectedCrop.image_url || selectedCrop.image ? (
-                    <img
-                      src={getImageUrl(
-                        selectedCrop.image_url || selectedCrop.image
-                      )}
-                      alt={selectedCrop.crop_name}
-                      className="w-24 h-24 object-cover rounded-xl"
-                    />
-                  ) : (
-                    <div className="w-24 h-24 bg-green-100 rounded-xl flex items-center justify-center">
-                      <Package className="text-green-700" size={34} />
-                    </div>
+              {lastOrder && (
+                <div className="mt-6 text-left bg-green-50 rounded-2xl p-5 space-y-2">
+                  {lastOrder.id && (
+                    <p>
+                      <strong>{T("orderId")}:</strong> {lastOrder.id}
+                    </p>
                   )}
-
-                  <div className="flex-1">
-                    <h3 className="text-xl font-bold text-gray-800">
-                      {cropDisplayName(selectedCrop)}
-                    </h3>
-                    <p className="text-gray-500 text-sm mt-1">
-                      {T("farmer")}:{" "}
-                      {selectedCrop.farmer_name ||
-                        selectedCrop.farmer_email ||
-                        T("localFarmer")}
-                    </p>
-                    <p className="text-green-700 font-bold mt-2">
-                      ₹{Number(selectedCrop.price).toFixed(2)} / Kg
-                    </p>
-                    <p className="text-sm text-gray-500">
-                      {T("available")}: {selectedCrop.quantity} Kg
-                    </p>
-                  </div>
+                  <p>
+                    <strong>{T("crop")}:</strong> {cropDisplayName(selectedCrop) || lastOrder.crop_name}
+                  </p>
+                  <p>
+                    <strong>{T("quantity")}:</strong> {lastOrder.quantity} Kg
+                  </p>
+                  <p>
+                    <strong>{T("total")}:</strong> ₹{lastOrder.total.toFixed(2)}
+                  </p>
+                  <p>
+                    <strong>{T("payment")}:</strong> {T("cod")}
+                  </p>
+                  <p>
+                    <strong>{T("paymentStatus")}:</strong> {T("pending")}
+                  </p>
+                  <p>
+                    <strong>{T("deliveryAddressLabel")}:</strong>
+                  </p>
+                  <p className="whitespace-pre-line text-gray-700">
+                    {lastOrder.delivery_address}
+                  </p>
                 </div>
               )}
 
-              <div>
-                <label className="block text-sm font-semibold text-gray-700 mb-2">
-                  {T("quantityKg")}
-                </label>
-                <input
-                  type="number"
-                  min="0.1"
-                  step="0.1"
-                  max={selectedCrop?.quantity}
-                  value={selectedQuantity}
-                  onChange={(event) => {
-                    setSelectedQuantity(event.target.value);
-                    setCheckoutError("");
+              <div className="flex flex-col sm:flex-row justify-center gap-3 mt-8">
+                <button
+                  onClick={() => {
+                    resetCheckout();
+                    scrollToCrops();
                   }}
-                  className="w-full border border-gray-300 rounded-xl px-4 py-3 focus:outline-none focus:ring-2 focus:ring-green-500"
-                />
+                  className="rounded-xl bg-green-600 hover:bg-green-700 text-white font-semibold px-6 py-3"
+                >
+                  {T("continueShopping")}
+                </button>
+                <button
+                  onClick={() => navigate("/buyer-orders")}
+                  className="rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold px-6 py-3"
+                >
+                  {T("trackOrder")}
+                </button>
               </div>
-
-              <div className="bg-green-50 rounded-xl p-4 flex justify-between items-center">
-                <span className="text-gray-700 font-medium">
-                  {T("estimatedTotal")}
-                </span>
-                <span className="text-2xl font-bold text-green-800">
-                  ₹{subtotal.toFixed(2)}
-                </span>
-              </div>
-
-              <button
-                onClick={continueToAddress}
-                className="w-full bg-green-700 hover:bg-green-800 text-white rounded-xl py-3 font-semibold"
-              >
-                {T("continueAddress")}
-              </button>
             </div>
-          )}
+          </div>
+        );
+      }
+
+      return (
+        <div className="max-w-4xl mx-auto px-6 lg:px-10 py-8">
+          <button
+            onClick={cancelCheckout}
+            className="flex items-center gap-2 text-green-700 hover:text-green-900 font-semibold mb-6"
+          >
+            <ArrowLeft size={18} />
+            {T("backMarketplace")}
+          </button>
+
+          <div className="bg-white rounded-3xl shadow-lg border border-gray-100 p-6 md:p-8">
+            <div className="flex flex-wrap gap-2 mb-8">
+              {[
+                T("selectQuantity"),
+                T("deliveryAddress"),
+                T("reviewPayment"),
+              ].map((step, index) => (
+                <div
+                  key={index}
+                  className={`px-3 py-2 rounded-full text-sm font-semibold ${
+                    checkoutStep === index + 1
+                      ? "bg-green-700 text-white"
+                      : checkoutStep > index + 1
+                      ? "bg-green-100 text-green-800"
+                      : "bg-gray-100 text-gray-500"
+                  }`}
+                >
+                  {index + 1}. {step}
+                </div>
+              ))}
+            </div>
+
+            {checkoutError && (
+              <div className="bg-red-50 border border-red-200 text-red-700 rounded-xl p-4 mb-6">
+                {checkoutError}
+              </div>
+            )}
+
+            {checkoutStep === 1 && (
+              <div className="space-y-6">
+                <StepHeader
+                  number="1"
+                  title={T("selectQuantityTitle")}
+                  description={T("selectQuantityDescription")}
+                />
+
+                {selectedCrop && (
+                  <div className="flex gap-4 bg-gray-50 rounded-2xl p-4">
+                    {selectedCrop.image_url || selectedCrop.image ? (
+                      <img
+                        src={getImageUrl(
+                          selectedCrop.image_url || selectedCrop.image
+                        )}
+                        alt={selectedCrop.crop_name}
+                        className="w-24 h-24 object-cover rounded-xl"
+                      />
+                    ) : (
+                      <div className="w-24 h-24 bg-green-100 rounded-xl flex items-center justify-center">
+                        <Package className="text-green-700" size={34} />
+                      </div>
+                    )}
+
+                    <div className="flex-1">
+                      <h3 className="text-xl font-bold text-gray-800">
+                        {cropDisplayName(selectedCrop)}
+                      </h3>
+                      <p className="text-gray-500 text-sm mt-1">
+                        {T("farmer")}:{" "}
+                        {selectedCrop.farmer_name ||
+                          selectedCrop.farmer_email ||
+                          T("localFarmer")}
+                      </p>
+                      <p className="text-green-700 font-bold mt-2">
+                        ₹{Number(selectedCrop.price).toFixed(2)} / Kg
+                      </p>
+                      <p className="text-sm text-gray-500">
+                        {T("available")}: {selectedCrop.quantity} Kg
+                      </p>
+                    </div>
+                  </div>
+                )}
+
+                <div>
+                  <label className="block text-sm font-semibold text-gray-700 mb-2">
+                    {T("quantityKg")}
+                  </label>
+                  <input
+                    type="number"
+                    min="0.1"
+                    step="0.1"
+                    max={selectedCrop?.quantity}
+                    value={selectedQuantity}
+                    onChange={(event) => {
+                      setSelectedQuantity(event.target.value);
+                      setCheckoutError("");
+                    }}
+                    className="w-full border border-gray-300 rounded-xl px-4 py-3 focus:outline-none focus:ring-2 focus:ring-green-500"
+                  />
+                </div>
+
+                <div className="bg-green-50 rounded-xl p-4 flex justify-between items-center">
+                  <span className="text-gray-700 font-medium">
+                    {T("estimatedTotal")}
+                  </span>
+                  <span className="text-2xl font-bold text-green-800">
+                    ₹{subtotal.toFixed(2)}
+                  </span>
+                </div>
+
+                <button
+                  onClick={continueToAddress}
+                  className="w-full bg-green-700 hover:bg-green-800 text-white rounded-xl py-3 font-semibold"
+                >
+                  {T("continueAddress")}
+                </button>
+              </div>
+            )}
 
           {checkoutStep === 2 && (
             <div className="space-y-6">
@@ -2281,11 +2406,34 @@ if (
                     {T("chooseLanguage")}
                   </label>
                   <select
-                    value={appLanguage}
-                    onChange={(event) => setAppLanguage(event.target.value)}
-                    className="w-full border border-gray-200 rounded-xl px-4 py-3 bg-white"
-                    disabled={listening || processingOrder}
-                  >
+  value={appLanguage}
+  onChange={(event) => {
+    const nextLanguage = event.target.value;
+
+    voiceRequestIdRef.current += 1;
+    voiceProcessingRef.current = false;
+    voiceCommandHandledRef.current = false;
+
+    const activeRecognition = recognitionRef.current;
+    recognitionRef.current = null;
+
+    try {
+      activeRecognition?.abort();
+    } catch (error) {
+      console.log("Language change abort:", error);
+    }
+
+    setListening(false);
+
+    if ("speechSynthesis" in window) {
+      window.speechSynthesis.cancel();
+    }
+
+    setAppLanguage(nextLanguage);
+  }}
+  className="w-full border border-gray-200 rounded-xl px-4 py-3 bg-white"
+  disabled={listening || processingOrder}
+>
                     <option value="en">English</option>
                     <option value="hi">हिन्दी (Hindi)</option>
                     <option value="kn">ಕನ್ನಡ (Kannada)</option>
@@ -2294,7 +2442,11 @@ if (
 
                 <button
                   onClick={startVoiceAssistant}
-                  disabled={listening || processingOrder}
+                  disabled={
+  listening ||
+  processingOrder ||
+  voiceProcessingRef.current
+}
                   className={`px-6 py-3 rounded-xl font-semibold flex items-center justify-center gap-2 ${
                     listening
                       ? "bg-red-100 text-red-700"
