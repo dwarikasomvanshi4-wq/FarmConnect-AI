@@ -229,8 +229,11 @@ export function LanguageProvider({ children }) {
 
   const t = (key) =>
     translations[language]?.[key] || translations.en[key] || key;
-  const translate = (text, sourceLanguage = "auto") =>
-  translateText(text, language, sourceLanguage);
+  const translate = (
+  text,
+  sourceLanguage = "auto",
+  targetLanguage = language
+) => translateText(text, targetLanguage, sourceLanguage);
 
   return (
     <LanguageContext.Provider

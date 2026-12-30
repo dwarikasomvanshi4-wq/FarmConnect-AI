@@ -900,9 +900,10 @@ const getSpokenText = (message, englishFallback) => {
     setAssistantResponse(message);
 
     if (!("speechSynthesis" in window)) {
-      setVoiceText(ui.speechUnsupported);
-      return;
-    }
+  setVoiceText(ui.speechUnsupported);
+  onFinished?.();
+  return;
+}
 
     const spoken = getSpokenText(message, englishFallback);
     lastSpeechRef.current = spoken;
@@ -927,9 +928,13 @@ const getSpokenText = (message, englishFallback) => {
     };
 
     utterance.onerror = (event) => {
-      console.error("Speech synthesis error:", event.error);
-      if (mountedRef.current) setVoiceText(ui.speechError);
-    };
+  console.error("Speech synthesis error:", event.error);
+
+  if (mountedRef.current) {
+    setVoiceText(ui.speechError);
+    onFinished?.();
+  }
+};
 
     const voice = window.speechSynthesis.getVoices().find(
       (item) => item.lang.toLowerCase() === spoken.lang.toLowerCase()
@@ -961,7 +966,7 @@ const handleVoiceCommand = async (command) => {
 
     if (appLanguage !== "en") {
       try {
-        const result = await translate(command);
+        const result = await translate(command, appLanguage, "en");
         if (result) {
           translatedCommand = normalizeText(result);
         }
@@ -1193,12 +1198,15 @@ const startListening = () => {
       return;
     }
 
-    const spokenText = event.results?.[0]?.[0]?.transcript;
+    const alternatives = Array.from(event.results?.[0] || [])
+  .map((result) => result.transcript?.trim())
+  .filter(Boolean);
 
-    if (!spokenText || !spokenText.trim()) return;
+if (alternatives.length === 0) return;
 
-    commandHandledRef.current = true;
-    handleVoiceCommand(spokenText);
+commandHandledRef.current = true;
+
+handleVoiceCommand(alternatives[0]);
   };
 
   recognition.onerror = (event) => {

@@ -12,8 +12,9 @@ export const translateText = async (
     return text;
   }
 
-  if (!targetLanguage || targetLanguage === "en") {
-    return text;
+  if (!targetLanguage || sourceLanguage === targetLanguage) {
+  return text;
+
   }
 
   const originalText = String(text).trim();
